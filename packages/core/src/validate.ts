@@ -16,6 +16,7 @@ import { type BrandData, readBrand } from "./brandcheck.ts";
 import { type ChromeDeck, checkChromeDeck, checkContents } from "./chrome.ts";
 import { checkData } from "./data.ts";
 import { explain } from "./diagnostics.ts";
+import { checkDrawings } from "./drawing.ts";
 import { checkFrames } from "./frames.ts";
 import { checkLinkAssets, checkLinks, checkSceneLinks } from "./links.ts";
 import { checkReferences } from "./references.ts";
@@ -125,6 +126,7 @@ export function checkScenePart(
   out.push(
     ...checkReferences(data as Scene, file),
     ...checkFrames(data as Scene, file),
+    ...checkDrawings(data as Scene, file),
     ...checkSceneVersion(data as Scene, file),
     ...(deck ? checkSceneLinks(data as Scene, deck, file) : []),
     ...checkData(data as Scene, file),

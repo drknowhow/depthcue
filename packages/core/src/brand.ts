@@ -69,9 +69,13 @@ export const kitOf = (part: BrandPart): SceneKit => ({
   styles: blockStylesOf(part),
 });
 
-/** The kind a slot accepts and a style is for: a text block by its role, a `bar-chart` as a chart, others by type. */
+/**
+ * The kind a slot accepts and a style is for: a text block by its role, a `bar-chart` as a chart, a drawing as a
+ * picture (it goes where an image goes and takes an image's style), others by type.
+ */
 export function kindOf(block: Block): BlockKind {
   if (block.type === "text") return block.role;
+  if (block.type === "drawing") return "image";
   return block.type === "bar-chart" ? "chart" : block.type;
 }
 

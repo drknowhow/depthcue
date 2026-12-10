@@ -203,6 +203,8 @@ export function blockLabel(block: Block, scene?: Pick<Scene, "schemaVersion">): 
       return block.title ?? `${CHART_KIND_LABELS[block.kind]} chart`;
     case "contents":
       return block.of === "slides" ? "Contents of the slides" : "Contents of the sections";
+    case "drawing":
+      return block.alt ?? "Drawing";
   }
 }
 
@@ -213,6 +215,7 @@ const KIND_LABEL = {
   table: "Table",
   chart: "Chart",
   contents: "Contents",
+  drawing: "Drawing",
 } as const;
 
 const capital = (word: string) => `${word[0]?.toUpperCase()}${word.slice(1)}`;

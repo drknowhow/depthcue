@@ -11,8 +11,12 @@ const SLACK = 0.001;
 /** Percent of the slide that text and chart labels keep clear at every edge, where a projector may cut them off. */
 export const SAFE_MARGIN = 4;
 
-/** A picture or a clip may run to the edge of the slide on purpose, so it is not held to the margin. */
-const mayBleed = (block: Block): boolean => block.type === "image" || block.type === "clip";
+/**
+ * A picture, a clip or a drawing may run to the edge of the slide on purpose, so it is not held to the margin. A
+ * drawing is often the whole slide, with its own elements kept clear of the edges.
+ */
+const mayBleed = (block: Block): boolean =>
+  block.type === "image" || block.type === "clip" || block.type === "drawing";
 
 /** The frame a block is pinned to, or undefined for a block in its layout's slot. */
 export const frameOf = (block: Block): Frame | undefined => block.frame;

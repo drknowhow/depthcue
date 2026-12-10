@@ -59,7 +59,7 @@ const pinned = (frame: unknown) =>
   });
 
 describe("the schema versions", () => {
-  it("accepts 0.1 to 0.7 and says which are allowed when given another", () => {
+  it("accepts 0.1 to 0.8 and says which are allowed when given another", () => {
     expect(checkScene(scene({ schemaVersion: "0.1" }), "scenes/a.json")).toEqual([]);
     expect(checkScene(scene({ schemaVersion: "0.2" }), "scenes/a.json")).toEqual([]);
     expect(checkScene(scene({ schemaVersion: "0.3" }), "scenes/a.json")).toEqual([]);
@@ -67,9 +67,10 @@ describe("the schema versions", () => {
     expect(checkScene(scene({ schemaVersion: "0.5" }), "scenes/a.json")).toEqual([]);
     expect(checkScene(scene({ schemaVersion: "0.6" }), "scenes/a.json")).toEqual([]);
     expect(checkScene(scene({ schemaVersion: "0.7" }), "scenes/a.json")).toEqual([]);
-    const found = first(checkScene(scene({ schemaVersion: "0.8" }), "scenes/a.json"));
+    expect(checkScene(scene({ schemaVersion: "0.8" }), "scenes/a.json")).toEqual([]);
+    const found = first(checkScene(scene({ schemaVersion: "0.9" }), "scenes/a.json"));
     expect(found).toMatchObject({ code: "bad-value", path: "/schemaVersion" });
-    expect(found.fix).toContain("Use one of: 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7.");
+    expect(found.fix).toContain("Use one of: 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8.");
   });
 
   it("lets a brand or a template file declare 0.4, when both came, and every version after it", () => {
@@ -105,7 +106,7 @@ describe("a frame in the scene schema", () => {
   it("needs no others", () => {
     const extra = first(checkScene(pinned({ ...box, rotate: 3 }), "scenes/a.json"));
     expect(extra).toMatchObject({ code: "unknown-property", path: "/blocks/0/frame/rotate" });
-    expect(extra.fix).toBe("Allowed here: x, y, w, h.");
+    expect(extra.fix).toBe("Allowed here: x, y, w, h, z.");
   });
 
   it("takes only numbers", () => {
@@ -610,13 +611,13 @@ describe("a frame written some other way", () => {
   it("is refused when a frame is set to something the block shape does not allow", () => {
     const result = failure(
       run(demoDoc(), [
-        { op: "block.set", scene: "opening", id: "opening-title", set: { frame: { ...box, z: 1 } } },
+        { op: "block.set", scene: "opening", id: "opening-title", set: { frame: { ...box, rotate: 1 } } },
       ]),
     );
     expect(result.diagnostics[0]).toMatchObject({
       code: "unknown-property",
       file: "scenes/opening.json",
-      path: "/blocks/0/frame/z",
+      path: "/blocks/0/frame/rotate",
     });
   });
 });
@@ -647,8 +648,8 @@ describe("explaining a number outside its range", () => {
 
 describe("the operations vocabulary", () => {
   it("lists the two frame operations after the ten that came before and scene.upgrade of 0.3, then the brand's three and the four of a slot", () => {
-    expect(OP_NAMES).toHaveLength(22);
-    expect(OP_NAMES.slice(-12)).toEqual([
+    expect(OP_NAMES).toHaveLength(26);
+    expect(OP_NAMES.slice(-16, -4)).toEqual([
       "block.frame",
       "block.unframe",
       "brand.set",

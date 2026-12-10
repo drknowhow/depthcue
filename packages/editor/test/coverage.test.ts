@@ -35,9 +35,10 @@ interface Schema {
  */
 function walk(node: Schema, path: string, into: string[], root = false) {
   if (node.oneOf) {
-    // A block is told apart by its type, and an operation by its op.
+    // A block is told apart by its type, an operation by its op, and an element of a drawing by its kind.
     for (const branch of node.oneOf) {
-      const kind = branch.properties?.type?.const ?? branch.properties?.op?.const;
+      const kind =
+        branch.properties?.type?.const ?? branch.properties?.op?.const ?? branch.properties?.kind?.const;
       walk(branch, `${path}<${kind}>`, into, true);
     }
     return;
@@ -914,6 +915,12 @@ const PENDING: ReadonlyArray<[prefix: string, step: string]> = [
       [`scene.blocks<${type}>.style`, "BRANDS_AND_PPTX step 7, the Style menu"],
     ],
   ),
+  // Schema 0.8, by the steps of the drawings plan: z-order in step 4, the drawing editor in steps 4 and 5.
+  ...["text", "image", "bar-chart", "clip", "table", "chart", "contents"].map((type): [string, string] => [
+    `scene.blocks<${type}>.frame.z`,
+    "Drawings step 4, Bring forward and Send back",
+  ]),
+  ["scene.blocks<drawing>", "Drawings steps 4 and 5, Insert Drawing and the drawing tools"],
 ];
 const pending = (path: string) =>
   PENDING.some(

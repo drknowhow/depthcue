@@ -289,6 +289,11 @@
                 "type": "number",
                 "minimum": 5,
                 "maximum": 100
+              },
+              "z": {
+                "type": "integer",
+                "minimum": -10,
+                "maximum": 10
               }
             }
           }
@@ -313,6 +318,133 @@
           "id": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "op",
+          "scene",
+          "block",
+          "element"
+        ],
+        "properties": {
+          "op": {
+            "const": "element.add"
+          },
+          "scene": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "block": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "element": {
+            "type": "object"
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "op",
+          "scene",
+          "block",
+          "id"
+        ],
+        "properties": {
+          "op": {
+            "const": "element.remove"
+          },
+          "scene": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "block": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "op",
+          "scene",
+          "block",
+          "id",
+          "after"
+        ],
+        "properties": {
+          "op": {
+            "const": "element.move"
+          },
+          "scene": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "block": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "op",
+          "scene",
+          "block",
+          "id",
+          "set"
+        ],
+        "properties": {
+          "op": {
+            "const": "element.set"
+          },
+          "scene": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "block": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1
           }
         }
       },

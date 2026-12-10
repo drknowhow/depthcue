@@ -48,6 +48,8 @@ function newerParts(block: Block): Part[] {
   if (block.type === "table" || block.type === "chart")
     out.push({ name: block.type, version: "0.3", path: "" });
   if (block.type === "contents") out.push({ name: "contents", version: "0.7", path: "" });
+  if (block.type === "drawing") out.push({ name: "drawing", version: "0.8", path: "" });
+  if (block.frame?.z !== undefined) out.push({ name: "z", version: "0.8", path: "/frame/z" });
   if (block.type === "text") {
     for (const key of TEXT_STYLE_KEYS)
       if (block[key] !== undefined) out.push({ name: key, version: "0.3", path: `/${key}` });

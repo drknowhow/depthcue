@@ -1,18 +1,87 @@
 import type { FromSchema } from "json-schema-to-ts";
 import type {
+  ANCHOR_SIDES,
   BLOCK_KINDS,
   blockStyleSchema,
   brandSchema,
+  DRAW_COLORS,
   deckSchema,
   FONT_PAIRS,
   facesSchema,
+  LINE_DASHES,
+  LINE_ENDS,
+  LINE_ROUTES,
+  SHAPES,
   sceneSchema,
+  TEXT_ALIGNS,
+  TEXT_SIZES,
+  TONES,
   templateSchema,
 } from "./schema.ts";
 
+type DrawColor = (typeof DRAW_COLORS)[number];
+/** What every element may carry, as `elementSchema` has it. */
+interface ElementBase {
+  id: string;
+  rotate?: number;
+  opacity?: number;
+  group?: string;
+  locked?: boolean;
+  fill?: DrawColor;
+  stroke?: DrawColor;
+  width?: number;
+  dash?: (typeof LINE_DASHES)[number];
+}
+interface LineLook {
+  route?: (typeof LINE_ROUTES)[number];
+  start?: (typeof LINE_ENDS)[number];
+  end?: (typeof LINE_ENDS)[number];
+  label?: string;
+}
+export interface AnchorEnd {
+  id: string;
+  side?: (typeof ANCHOR_SIDES)[number];
+}
+/**
+ * One element of a drawing, written out by hand from `elementSchema`: the type generator cannot read that schema, and
+ * a test keeps the two in step.
+ */
+export type DrawingElement =
+  | (ElementBase & {
+      kind: "shape";
+      shape: (typeof SHAPES)[number];
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      label?: string;
+      tone?: (typeof TONES)[number];
+      size?: (typeof TEXT_SIZES)[number];
+    })
+  | (ElementBase & {
+      kind: "text";
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      text: string;
+      tone?: (typeof TONES)[number];
+      size?: (typeof TEXT_SIZES)[number];
+      align?: (typeof TEXT_ALIGNS)[number];
+    })
+  | (ElementBase & LineLook & { kind: "line"; points: [number, number][] })
+  | (ElementBase & LineLook & { kind: "connector"; from: AnchorEnd; to: AnchorEnd })
+  | (ElementBase & { kind: "path"; d: string });
+
 export type Deck = FromSchema<typeof deckSchema>;
-export type Scene = FromSchema<typeof sceneSchema>;
-export type Block = Scene["blocks"][number];
+type RawScene = FromSchema<typeof sceneSchema>;
+type RawBlock = RawScene["blocks"][number];
+export type ElementKind = DrawingElement["kind"];
+export type DrawingBlock = Omit<Extract<RawBlock, { type: "drawing" }>, "elements"> & {
+  elements: DrawingElement[];
+};
+export type Block = Exclude<RawBlock, { type: "drawing" }> | DrawingBlock;
+export type Scene = Omit<RawScene, "blocks"> & { blocks: Block[] };
 export type BlockType = Block["type"];
 
 /** A brand's own faces, with the built-in pair they fall back to. */
