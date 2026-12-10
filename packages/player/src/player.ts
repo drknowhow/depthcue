@@ -260,7 +260,7 @@ export function mountPlayer(host: HTMLElement, initial: PlayerSource, options: P
   function applySteps() {
     const shown = revealedIds(current(), position.step);
     for (const node of view.querySelectorAll<HTMLElement>("[data-gated]")) {
-      node.dataset.revealed = shown.has(node.dataset.id ?? "") ? "true" : "false";
+      node.dataset.revealed = shown.has(node.dataset.id ?? node.dataset.el ?? "") ? "true" : "false";
     }
   }
 

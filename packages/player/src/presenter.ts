@@ -78,7 +78,7 @@ function picture(source: PlayerSource, index: number, step: number): HTMLElement
   });
   const shown = revealedIds(scene, step);
   for (const node of view.querySelectorAll<HTMLElement>("[data-gated]"))
-    node.dataset.revealed = String(shown.has(node.dataset.id ?? ""));
+    node.dataset.revealed = String(shown.has(node.dataset.id ?? node.dataset.el ?? ""));
   for (const node of view.querySelectorAll("[id]")) node.removeAttribute("id");
   const mini = h(
     "div",

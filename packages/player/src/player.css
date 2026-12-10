@@ -2506,3 +2506,107 @@ button.dc-link {
 .dc-contents-item[data-level="1"] > .dc-contents-link {
   padding-inline-start: 1.5em;
 }
+
+/* Drawings: an SVG in the drawing's own units, scaled into the block without stretching, in the deck's colors */
+
+.dc-drawing {
+  display: flex;
+  min-height: 0;
+  margin: 0;
+}
+
+.dc-draw {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+}
+
+/* A drawing in the flow takes its own shape; pinned, it fills its frame. */
+.dc-drawing:not(.dc-pinned) .dc-draw {
+  height: auto;
+  aspect-ratio: var(--vw) / var(--vh);
+}
+
+.dc-draw foreignObject {
+  overflow: visible;
+}
+
+.dc-draw-text {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0.3em 0.5em;
+  color: var(--dc-text);
+  font-family: var(--dc-font-ui);
+  font-size: calc(var(--fs) * 1px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.dc-draw-text[data-centered] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+
+.dc-draw-text[data-align="center"] {
+  text-align: center;
+}
+
+.dc-draw-text[data-align="end"] {
+  text-align: end;
+}
+
+.dc-draw-text :is(p, ul, ol) {
+  margin: 0;
+}
+
+.dc-draw-text[data-tone="muted"] {
+  color: var(--dc-muted);
+}
+
+.dc-draw-text[data-tone="action"] {
+  color: var(--dc-action);
+}
+
+.dc-draw-text[data-tone="evidence"] {
+  color: var(--dc-evidence);
+}
+
+.dc-draw-label {
+  padding: 0.1em 0.4em;
+  border-radius: 0.3em;
+  background: var(--dc-bg);
+}
+
+/* An element a step has not reached fades in where it stands; a drawing does not slide. */
+.dc-draw [data-gated][data-revealed="false"] {
+  transform: none;
+}
+
+/* Pinned blocks drawn under the page's own content: behind the text, above the background. */
+.dc-scene[data-framed] {
+  isolation: isolate;
+}
+
+.dc-pins-back {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+@container (max-width: 640px) {
+  /* Narrow, every pinned block follows the flow, the ones under it first. */
+  .dc-pins-back {
+    position: static;
+    display: grid;
+    gap: 1.1em;
+    z-index: auto;
+    pointer-events: auto;
+  }
+}
