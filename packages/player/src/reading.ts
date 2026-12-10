@@ -1,4 +1,12 @@
-import { type Block, type Deck, readsMarkup, type Scene, textFlow } from "@depthcue/core";
+import {
+  type Block,
+  type Deck,
+  drawingTexts,
+  parseText,
+  readsMarkup,
+  type Scene,
+  textFlow,
+} from "@depthcue/core";
 import { chartTable } from "./charts/draw.ts";
 import { renderContents } from "./contents.ts";
 import { h } from "./dom.ts";
@@ -65,6 +73,22 @@ function evidence(scene: Scene, ctx: RenderContext): HTMLElement[] {
       out.push(h("figure", { class: "dc-figure" }, renderTable(table, ctx.language)));
     } else if (block.type === "contents") {
       out.push(renderContents(scene, block, ctx));
+    } else if (block.type === "drawing" && !block.decorative) {
+      // A drawing reads as what it shows and the words in it, in paint order.
+      out.push(
+        h(
+          "figure",
+          { class: "dc-figure dc-drawing-reading" },
+          h("figcaption", {}, block.alt ?? ""),
+          h(
+            "ul",
+            {},
+            ...drawingTexts(block).map((text) =>
+              h("li", {}, ...renderFlow(parseText(text, { lists: false }))),
+            ),
+          ),
+        ),
+      );
     } else if (block.type === "image" && !block.decorative) {
       const src = assetUrl(ctx.assetBase, block.asset);
       out.push(

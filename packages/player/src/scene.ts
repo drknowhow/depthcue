@@ -3,6 +3,7 @@ import { renderChart } from "./charts/draw.ts";
 import { shown, zoneNodes } from "./chrome.ts";
 import { renderContents } from "./contents.ts";
 import { h } from "./dom.ts";
+import { renderDrawing } from "./drawing.ts";
 import { type Followed, followLink, linkElement } from "./links.ts";
 import { gatedIds } from "./model.ts";
 import { assetUrl, brandUrl, safeUrl } from "./safe.ts";
@@ -175,12 +176,7 @@ function renderBlock(
       node = renderContents(scene, block, ctx);
       break;
     case "drawing":
-      // The drawing itself is drawn by the drawing renderer; until then the block keeps its place and its alt text.
-      node = h("figure", {
-        class: "dc-figure dc-drawing",
-        role: block.decorative ? "presentation" : "img",
-        "aria-label": block.decorative ? undefined : block.alt,
-      });
+      node = renderDrawing(block, gated);
       break;
   }
   node.dataset.id = block.id;
@@ -356,7 +352,8 @@ function renderChrome(
 
 /**
  * One scene as DOM. Every block is present; the player shows and hides gated ones as steps advance. A pinned block
- * (one with a `frame`) sits at its frame, in a layer over a 16 by 9 slide, in block order. Its place in the template
+ * (one with a `frame`) sits at its frame, in a layer over a 16 by 9 slide, in order of its z and then of the blocks;
+ * one whose z is below 0 sits in a layer under the page's content instead. Its place in the template
  * stays reserved, so pinning one block moves nothing else.
  */
 export function renderScene(scene: Scene, ctx: RenderContext): HTMLElement {
@@ -376,7 +373,14 @@ export function renderScene(scene: Scene, ctx: RenderContext): HTMLElement {
   });
   const nodes = (pick: (block: Block) => boolean) =>
     blocks.filter((entry) => pick(entry.block)).map((entry) => entry.slot);
-  const pinned = blocks.flatMap(({ block, node }) => (block.frame ? [pin(node, block.frame)] : []));
+  // Pinned blocks paint in order of z, and as written within one z; those below 0 go under the page's own content.
+  const pinned = blocks
+    .flatMap(({ block, node }) =>
+      block.frame ? [{ z: block.frame.z ?? 0, node: pin(node, block.frame) }] : [],
+    )
+    .sort((a, b) => a.z - b.z);
+  const back = pinned.filter((entry) => entry.z < 0).map((entry) => entry.node);
+  const front = pinned.filter((entry) => entry.z >= 0).map((entry) => entry.node);
 
   const claim = scene.summary
     ? h(
@@ -443,8 +447,9 @@ export function renderScene(scene: Scene, ctx: RenderContext): HTMLElement {
       tabindex: -1,
     },
     image ? backdrop(image, background?.scrim ?? 0, own) : null,
+    back.length > 0 && h("div", { class: "dc-pins-back" }, ...back),
     ...body,
-    pinned.length > 0 && h("div", { class: "dc-pins" }, ...pinned),
+    front.length > 0 && h("div", { class: "dc-pins" }, ...front),
     renderSources(scene, ctx),
     chrome,
   );

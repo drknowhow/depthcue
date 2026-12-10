@@ -59,13 +59,13 @@
       "name": "exported page script",
       "file": "packages/player/dist/standalone/depthcue.js",
       "metric": "brotli",
-      "limitBytes": 20480
+      "limitBytes": 23552
     },
     {
       "name": "core code in the player",
       "file": "packages/player/dist/dist.js",
       "metric": "brotli",
-      "limitBytes": 7168
+      "limitBytes": 8192
     },
     {
       "name": "editor script",
