@@ -73,12 +73,13 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<R
 const revision = async () => (await call("deck_get")).json.rev as string;
 
 describe("the tool list", () => {
-  it("offers exactly seven tools, and keeps their definitions small", async () => {
+  it("offers exactly eight tools, and keeps their definitions small", async () => {
     const { tools } = await client.listTools();
     const names = [
       "deck_get",
       "deck_apply",
       "deck_comment",
+      "deck_draw",
       "deck_render",
       "deck_present",
       "deck_asset",
@@ -97,9 +98,10 @@ describe("the tool list", () => {
     // Schema 0.6 names the image fields and the scene background in deck_get and deck_apply, 0.2 KB. The seventh tool,
     // deck_asset, is 1.3 KB: its description and five arguments. Comment areas add w and h to the comment anchor in
     // deck_comment's schema and a sentence to its description, 0.2 KB. The activity view of deck_get and its `since`
-    // argument, 0.4 KB. Schema 0.8 adds the four element operations of a drawing, 0.8 KB. Raise it only for a reason
-    // of that size.
-    expect(JSON.stringify(tools).length).toBeLessThan(16800);
+    // argument, 0.4 KB. Schema 0.8 adds the four element operations of a drawing, 0.8 KB. The eighth tool, deck_draw,
+    // is 2.1 KB: the graph's nodes and edges are spelled out, since an agent writes them with no schema to read.
+    // Raise it only for a reason of that size.
+    expect(JSON.stringify(tools).length).toBeLessThan(19000);
     for (const tool of tools) expect(tool.description?.length).toBeLessThan(1100);
   });
 
@@ -912,11 +914,165 @@ describe("pinned blocks", () => {
   }, 60_000);
 });
 
+describe("deck_draw", () => {
+  const flow = {
+    kind: "flow",
+    nodes: [
+      { id: "ask", label: "Ask" },
+      { id: "plan", label: "Plan" },
+      { id: "ship", label: "Ship", tone: "action" },
+    ],
+    edges: [
+      { from: "ask", to: "plan" },
+      { from: "plan", to: "ship", label: "approved" },
+    ],
+  };
+  type Element = { id: string; kind: string; x?: number; from?: { id: string }; to?: { id: string } };
+  const drawing = async () => {
+    const scene = await call("deck_get", { view: "scene", scene: "method" });
+    return scene.json.scene.blocks.find((block: { id: string }) => block.id === "steps") as {
+      type: string;
+      elements: Element[];
+    };
+  };
+
+  it("hands back the operations for a graph without writing, then draws it with base_rev", async () => {
+    const rev = await revision();
+    const planned = await call("deck_draw", {
+      scene: "method",
+      block: "steps",
+      graph: flow,
+      alt: "Ask, plan, ship.",
+    });
+    expect(planned.isError, planned.text).toBe(false);
+    expect(planned.json).toMatchObject({ ok: true, elements: 5 });
+    expect(planned.json.ops).toHaveLength(1);
+    expect(planned.json.ops[0]).toMatchObject({
+      op: "block.add",
+      scene: "method",
+      block: { type: "drawing" },
+    });
+    expect(await revision()).toBe(rev);
+
+    const drawn = await call("deck_draw", {
+      scene: "method",
+      block: "steps",
+      graph: flow,
+      alt: "Ask, plan, ship.",
+      base_rev: rev,
+    });
+    expect(drawn.isError, drawn.text).toBe(false);
+    expect(drawn.json.rev).not.toBe(rev);
+    expect(drawn.json.next).toContain("deck_render");
+    const block = await drawing();
+    expect(block.type).toBe("drawing");
+    expect(block.elements.map((element) => element.id)).toEqual(
+      expect.arrayContaining(["ask", "plan", "ship"]),
+    );
+  });
+
+  it("keeps a connector on its box when a person moves the box", async () => {
+    const moved = await call("deck_apply", {
+      base_rev: await revision(),
+      ops: [{ op: "element.set", scene: "method", block: "steps", id: "plan", set: { y: 500 } }],
+    });
+    expect(moved.json.ok, moved.text).toBe(true);
+    const elements = (await drawing()).elements;
+    const link = elements.find((element) => element.kind === "connector" && element.to?.id === "plan");
+    expect(link?.from?.id).toBe("ask");
+    expect(elements.find((element) => element.id === "plan")).toMatchObject({ y: 500 });
+  });
+
+  it("redraws a drawing that is there, replacing its elements and keeping its alt", async () => {
+    const redrawn = await call("deck_draw", {
+      scene: "method",
+      block: "steps",
+      graph: {
+        kind: "timeline",
+        nodes: [
+          { id: "ask", label: "Ask" },
+          { id: "done", label: "Done" },
+        ],
+      },
+      base_rev: await revision(),
+    });
+    expect(redrawn.isError, redrawn.text).toBe(false);
+    const block = await drawing();
+    expect(block.elements.some((element) => element.id === "ship")).toBe(false);
+    expect(block.elements.some((element) => element.id === "done")).toBe(true);
+  });
+
+  it("converts an SVG into elements and names what it could not convert", async () => {
+    const svg = [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200">',
+      '<defs><linearGradient id="g"><stop offset="0" stop-color="#000"/></linearGradient></defs>',
+      '<rect x="10" y="10" width="120" height="60" fill="url(#g)" stroke="#333"/>',
+      '<circle cx="300" cy="100" r="40" fill="#c33"/>',
+      '<path d="M10 150 L390 150" stroke="#333"/>',
+      '<text x="20" y="45">Box</text>',
+      "</svg>",
+    ].join("");
+    const reply = await call("deck_draw", { scene: "method", block: "sketch", svg, alt: "A box and a dot." });
+    expect(reply.isError, reply.text).toBe(false);
+    expect(reply.json.elements).toBeGreaterThanOrEqual(3);
+    expect(reply.json.view).toEqual({ w: 400, h: 200 });
+    expect(JSON.stringify(reply.json.skipped)).toMatch(/gradient/i);
+  });
+
+  it("refuses an SVG with script in it, however it is spelled", async () => {
+    const prefixed =
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg"><s:script>alert(1)</s:script><rect width="5" height="5"/></svg>';
+    const encoded =
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="&#106;avascript:alert(1)"><rect width="5" height="5"/></a></svg>';
+    for (const svg of [prefixed, encoded]) {
+      const reply = await call("deck_draw", { scene: "method", block: "bad", svg, alt: "Bad." });
+      expect(reply.isError, svg).toBe(true);
+    }
+  });
+
+  it("says what is wrong with a request", async () => {
+    const both = await call("deck_draw", {
+      scene: "method",
+      block: "x1",
+      graph: flow,
+      svg: "<svg/>",
+      alt: "X.",
+    });
+    expect(both.text).toContain("exactly one of");
+    const noAlt = await call("deck_draw", { scene: "method", block: "x1", graph: flow });
+    expect(noAlt.text).toContain("needs `alt`");
+    const notDrawing = await call("deck_draw", {
+      scene: "method",
+      block: "method-heading",
+      graph: flow,
+      alt: "X.",
+    });
+    expect(notDrawing.isError).toBe(true);
+    const noScene = await call("deck_draw", { scene: "nope", block: "x1", graph: flow, alt: "X." });
+    expect(noScene.text).toContain('no scene "nope"');
+  });
+
+  it("reports text taller than its box when the drawing is rendered", async ({ skip }) => {
+    if (!hasBrowser) return skip();
+    const words = Array.from({ length: 40 }, (_, i) => `word${i}`).join(" ");
+    const squeezed = await call("deck_apply", {
+      base_rev: await revision(),
+      ops: [{ op: "element.set", scene: "method", block: "steps", id: "done", set: { label: words, h: 60 } }],
+    });
+    expect(squeezed.json.ok, squeezed.text).toBe(true);
+    const reply = await call("deck_render", { scene: "method", screenshot: false });
+    const spill = reply.json.diagnostics.find((d: { code: string }) => d.code === "drawing-text-overflow");
+    expect(spill, reply.text).toBeDefined();
+    expect(spill.at).toMatch(/\/blocks\/\d+\/elements\/\d+$/);
+    expect(spill.fix).toMatch(/element\.set \{ h: \d+ \}/);
+  }, 60_000);
+});
+
 describe("unknown tools", () => {
   it("lists the tools that exist", async () => {
     const reply = await call("deck_delete");
     expect(reply.isError).toBe(true);
-    expect(reply.text).toContain("deck_get, deck_apply, deck_comment, deck_render");
+    expect(reply.text).toContain("deck_get, deck_apply, deck_comment, deck_draw, deck_render");
   });
 });
 
@@ -931,7 +1087,7 @@ describe("the built binary", () => {
     const remote = new Client({ name: "stdio-test", version: "0.0.0" });
     await remote.connect(stdio);
     try {
-      expect((await remote.listTools()).tools).toHaveLength(7);
+      expect((await remote.listTools()).tools).toHaveLength(8);
       const outline = (await remote.callTool({ name: "deck_get", arguments: {} })) as {
         content: Array<{ text: string }>;
       };

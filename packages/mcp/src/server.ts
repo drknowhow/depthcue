@@ -8,6 +8,7 @@ import {
   summarize,
 } from "@depthcue/cli/comments-api";
 import { applyToFolder, type Detail, getOutline, getScene, openDeck } from "@depthcue/cli/deck-api";
+import { type DrawRequest, planDrawing } from "@depthcue/cli/draw";
 import {
   addImage,
   ImageRefused,
@@ -17,7 +18,16 @@ import {
   removeImage,
 } from "@depthcue/cli/images";
 import { openRenderer, type Renderer, type SceneRender } from "@depthcue/cli/render";
-import { commentOpsSchema, type Diagnostic, filterAudit, ID_PATTERN, opsSchema } from "@depthcue/core";
+import {
+  commentOpsSchema,
+  type Diagnostic,
+  filterAudit,
+  GRAPH_KINDS,
+  ID_PATTERN,
+  opsSchema,
+  SHAPES,
+  TONES,
+} from "@depthcue/core";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   CallToolRequestSchema,
@@ -98,6 +108,40 @@ const assetArgs = z.strictObject({
     .min(1)
     .optional()
     .describe("remove: the path from add or list, such as assets/x-1a2b3c4d.png."),
+});
+
+const percent = z.number().min(0).max(100);
+const drawArgs = z.strictObject({
+  scene: z.string(),
+  block: z.string().describe("A new id, or a drawing to redraw."),
+  graph: z
+    .strictObject({
+      kind: z.enum(GRAPH_KINDS),
+      direction: z.enum(["right", "down"]).optional(),
+      nodes: z
+        .array(
+          z.strictObject({
+            id: z.string(),
+            label: z.string().max(300),
+            shape: z.enum(SHAPES).optional(),
+            tone: z.enum(TONES).optional(),
+          }),
+        )
+        .min(1)
+        .max(60),
+      edges: z
+        .array(z.strictObject({ from: z.string(), to: z.string(), label: z.string().max(300).optional() }))
+        .max(120)
+        .optional(),
+    })
+    .optional()
+    .describe("Node ids become element ids, unique in the scene."),
+  svg: z.string().max(2_000_000).optional(),
+  asset: z.string().optional(),
+  alt: z.string().max(1000).optional().describe("Needed for a new drawing."),
+  frame: z.strictObject({ x: percent, y: percent, w: percent, h: percent }).optional(),
+  after: z.string().nullable().optional(),
+  base_rev: z.string().optional(),
 });
 
 /**
@@ -246,6 +290,19 @@ const TOOLS = [
       title: "Comment on the deck",
       readOnlyHint: false,
       destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: "deck_draw",
+    description:
+      "Draw a diagram as native elements a person can move and restyle. Give one of `graph` (flow, tree, cycle or timeline; laid out for you, edges become connectors that follow their boxes) or `svg`/`asset` (converted to shapes, lines, paths and text in the deck's colors; `skipped` names what was not). A new block is pinned at `frame`, default under the title. With base_rev it applies; without, it returns ops for deck_apply. Change elements later with deck_apply element.add/set/move/remove.",
+    inputSchema: jsonSchema(drawArgs),
+    annotations: {
+      title: "Draw a diagram",
+      readOnlyHint: false,
+      destructiveHint: true,
       idempotentHint: false,
       openWorldHint: false,
     },
@@ -500,6 +557,57 @@ export function createDepthcueServer(folder: string, version = "0.0.0"): Depthcu
     });
   }
 
+  function draw(raw: unknown): CallToolResult {
+    const parsed = drawArgs.safeParse(raw ?? {});
+    if (!parsed.success) return failure(complaint(parsed.error));
+    const { base_rev: baseRev, ...rest } = parsed.data;
+    // Optional fields the caller left out stay out, as the request type wants.
+    const request = Object.fromEntries(
+      Object.entries(rest).filter(([, value]) => value !== undefined),
+    ) as unknown as DrawRequest;
+    const opened = openDeck(folder);
+    if (!opened.ok) {
+      return failure(
+        `The deck has errors, so nothing was drawn. Fix these first: ${compact(opened.diagnostics.filter((d) => d.severity === "error").map(plain))}`,
+      );
+    }
+    const plan = planDrawing(opened.doc, folder, request);
+    if (!plan.ok) return failure(plan.message);
+    const made = {
+      elements: plan.elements,
+      view: plan.view,
+      ...(plan.skipped.length > 0 ? { skipped: plan.skipped } : {}),
+    };
+    if (baseRev === undefined) {
+      return text({
+        ok: true,
+        ...made,
+        ops: plan.ops,
+        next: "Send `ops` with deck_apply, then deck_render.",
+      });
+    }
+    const outcome = applyToFolder(folder, plan.ops, baseRev);
+    if (!outcome.ok) {
+      return failure(
+        compact({
+          ok: false,
+          code: outcome.code,
+          ...(outcome.rev === undefined ? {} : { rev: outcome.rev }),
+          hint: outcome.hint,
+          diagnostics: outcome.diagnostics.map(plain),
+        }),
+      );
+    }
+    const warnings = outcome.diagnostics.filter((d) => d.severity === "warning").map(plain);
+    return text({
+      ok: true,
+      rev: outcome.rev,
+      ...made,
+      next: `Call deck_render for: ${request.scene}.`,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    });
+  }
+
   function asset(raw: unknown): CallToolResult {
     const parsed = assetArgs.safeParse(raw ?? {});
     if (!parsed.success) return failure(complaint(parsed.error));
@@ -671,6 +779,7 @@ export function createDepthcueServer(folder: string, version = "0.0.0"): Depthcu
       if (name === "deck_render") return await render(args);
       if (name === "deck_present") return await present.run(args);
       if (name === "deck_asset") return asset(args);
+      if (name === "deck_draw") return draw(args);
       if (name === "deck_export") return await exported(args);
       return failure(`There is no tool "${name}". The tools are: ${TOOL_NAMES.join(", ")}.`);
     } catch (error) {

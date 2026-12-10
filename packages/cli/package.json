@@ -32,6 +32,10 @@
       "types": "./dist/link.d.ts",
       "default": "./dist/link.js"
     },
+    "./draw": {
+      "types": "./dist/draw.d.ts",
+      "default": "./dist/draw.js"
+    },
     "./images": {
       "types": "./dist/images.d.ts",
       "default": "./dist/images.js"
