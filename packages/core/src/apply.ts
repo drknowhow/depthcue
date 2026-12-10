@@ -8,7 +8,18 @@ import { own } from "./own.ts";
 import { canonicalJson } from "./revision.ts";
 import { ID_PATTERN, opsSchema, SCHEMA_VERSION } from "./schema.ts";
 import { schemaValidator } from "./schemacheck.ts";
-import type { Block, BlockStyle, Brand, Deck, Diagnostic, Scene, Template, TemplateSlot } from "./types.ts";
+import type {
+  Block,
+  BlockStyle,
+  Brand,
+  Deck,
+  Diagnostic,
+  DrawingBlock,
+  DrawingElement,
+  Scene,
+  Template,
+  TemplateSlot,
+} from "./types.ts";
 import { scenePath } from "./validate.ts";
 import { blockNeeds, raiseDeck, raiseScene, readsMarkup, upgradeScene, versionAtLeast } from "./versions.ts";
 
@@ -47,6 +58,8 @@ export type Link = NonNullable<Deck["links"]>[number];
 export type LinkChanges = Nullable<Omit<Link, "id">>;
 /** Any block property except `id` and `type`; the result is checked against the block's own shape. */
 export type BlockChanges = Record<string, unknown>;
+/** Any element property except `id` and `kind`; the result is checked against the element's own shape. */
+export type ElementChanges = Record<string, unknown>;
 /** A scene to add. `schemaVersion` may be left out. */
 export type NewScene = Omit<Scene, "schemaVersion"> & { schemaVersion?: Scene["schemaVersion"] };
 /** Fields of a style, a template or a slot to change; the result is checked whole, as the whole-object form is. */
@@ -69,6 +82,17 @@ export type Op =
   | { op: "block.set"; scene: string; id: string; set: BlockChanges }
   | { op: "block.frame"; scene: string; id: string; frame: Frame }
   | { op: "block.unframe"; scene: string; id: string }
+  /** Adds an element to a drawing block, at the end (on top) unless `after` says where. */
+  | { op: "element.add"; scene: string; block: string; element: DrawingElement; after?: string | null }
+  /**
+   * Removes an element from a drawing block, with the connectors that join it, and takes their ids out of the scene's
+   * reveal steps, dropping a step left with nothing to reveal.
+   */
+  | { op: "element.remove"; scene: string; block: string; id: string }
+  /** Moves an element in its drawing's paint order: after `after`, or first (at the back) for null. */
+  | { op: "element.move"; scene: string; block: string; id: string; after: string | null }
+  /** Changes some properties of an element; its `id` and `kind` never change. */
+  | { op: "element.set"; scene: string; block: string; id: string; set: ElementChanges }
   /** Makes the deck's brand, with `id` and `name`, or changes it. Null takes the brand off the deck. */
   | { op: "brand.set"; set: BrandChanges | null }
   /** Writes a component style of the brand's, or removes it with null. Or, with `set`, changes some of its fields. */
@@ -348,6 +372,47 @@ function blockOf(
     "block",
     scene.blocks.map((candidate) => candidate.id),
   );
+}
+
+/** The scene and drawing block an element operation names, or what is wrong with naming them. */
+function drawingOf(
+  work: Work,
+  index: number,
+  sceneId: string,
+  id: string,
+): { scene: Scene; block: DrawingBlock } | Diagnostic {
+  const named = blockOf(work, index, sceneId, id);
+  if (isProblem(named)) return { ...named, path: `/${index}/block` };
+  if (named.block.type === "drawing") return { scene: named.scene, block: named.block };
+  const drawings = named.scene.blocks.filter((block) => block.type === "drawing").map((block) => block.id);
+  return problem(
+    index,
+    "/block",
+    "not-a-drawing",
+    `"${id}" is a ${named.block.type} block, not a drawing.`,
+    drawings.length
+      ? `Drawings in this scene: ${drawings.join(", ")}.`
+      : 'Add a drawing first: block.add with {"type": "drawing", "elements": []}.',
+  );
+}
+
+function elementOf(index: number, drawing: DrawingBlock, id: string): DrawingElement | Diagnostic {
+  const found = drawing.elements.find((element) => element.id === id);
+  return (
+    found ??
+    unknownId(
+      index,
+      "/id",
+      id,
+      "element",
+      drawing.elements.map((element) => element.id),
+    )
+  );
+}
+
+/** Writes a drawing's elements back into its scene. */
+function withElements(work: Work, scene: Scene, block: DrawingBlock, elements: DrawingElement[]) {
+  rewrite(work, scene, block, { ...block, elements });
 }
 
 /** Puts `next` where `block` was in the scene. */
@@ -819,6 +884,77 @@ function step(work: Work, op: Op, index: number): Diagnostic | undefined {
         named.scene,
         named.block,
         patch(named.block, { frame: op.op === "block.frame" ? op.frame : null }),
+      );
+      return undefined;
+    }
+    case "element.add": {
+      const found = drawingOf(work, index, op.scene, op.block);
+      if (isProblem(found)) return found;
+      const element = op.element as unknown as Record<string, unknown>;
+      if (typeof element.id !== "string") {
+        return problem(
+          index,
+          "/element/id",
+          "missing-property",
+          'The element has no "id".',
+          'Add an "id": unique in the scene, as a block\'s is.',
+        );
+      }
+      const elements = place(index, "element", found.block.elements, op.element, op.after);
+      if (isProblem(elements)) return elements;
+      withElements(work, found.scene, found.block, elements);
+      return undefined;
+    }
+    case "element.remove": {
+      const found = drawingOf(work, index, op.scene, op.block);
+      if (isProblem(found)) return found;
+      const gone = elementOf(index, found.block, op.id);
+      if (isProblem(gone)) return gone;
+      const removed = new Set([op.id]);
+      for (const element of found.block.elements)
+        if (element.kind === "connector" && (element.from.id === op.id || element.to.id === op.id))
+          removed.add(element.id);
+      withElements(
+        work,
+        found.scene,
+        found.block,
+        found.block.elements.filter((element) => !removed.has(element.id)),
+      );
+      const scene = work.scenes[op.scene] as Scene;
+      if (scene.steps?.some((s) => s.reveal.some((id) => removed.has(id)))) {
+        const steps = scene.steps
+          .map((s) => ({ ...s, reveal: s.reveal.filter((id) => !removed.has(id)) }))
+          .filter((s) => s.reveal.length > 0);
+        work.scenes[op.scene] = patch(scene, { steps: steps.length > 0 ? steps : null });
+      }
+      return undefined;
+    }
+    case "element.move": {
+      const found = drawingOf(work, index, op.scene, op.block);
+      if (isProblem(found)) return found;
+      const elements = relocate(index, "element", found.block.elements, op.id, op.after);
+      if (isProblem(elements)) return elements;
+      withElements(work, found.scene, found.block, elements);
+      return undefined;
+    }
+    case "element.set": {
+      const found = drawingOf(work, index, op.scene, op.block);
+      if (isProblem(found)) return found;
+      const element = elementOf(index, found.block, op.id);
+      if (isProblem(element)) return element;
+      const bad = forbid(
+        index,
+        op.set,
+        ["id", "kind"],
+        "element.set",
+        "An element's id and kind never change. Add a new element and remove the old one.",
+      );
+      if (bad) return bad;
+      withElements(
+        work,
+        found.scene,
+        found.block,
+        found.block.elements.map((candidate) => (candidate === element ? patch(element, op.set) : candidate)),
       );
       return undefined;
     }

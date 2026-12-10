@@ -97,8 +97,9 @@ describe("the tool list", () => {
     // Schema 0.6 names the image fields and the scene background in deck_get and deck_apply, 0.2 KB. The seventh tool,
     // deck_asset, is 1.3 KB: its description and five arguments. Comment areas add w and h to the comment anchor in
     // deck_comment's schema and a sentence to its description, 0.2 KB. The activity view of deck_get and its `since`
-    // argument, 0.4 KB. Raise it only for a reason of that size.
-    expect(JSON.stringify(tools).length).toBeLessThan(15900);
+    // argument, 0.4 KB. Schema 0.8 adds the four element operations of a drawing, 0.8 KB. Raise it only for a reason
+    // of that size.
+    expect(JSON.stringify(tools).length).toBeLessThan(16800);
     for (const tool of tools) expect(tool.description?.length).toBeLessThan(1100);
   });
 

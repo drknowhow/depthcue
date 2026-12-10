@@ -71,7 +71,7 @@
       "name": "editor script",
       "file": "packages/editor/dist/editor.js",
       "metric": "brotli",
-      "limitBytes": 104448
+      "limitBytes": 108544
     },
     {
       "name": "editor brand checks",
@@ -155,7 +155,7 @@
       "name": "editor styles",
       "file": "packages/editor/dist/editor.css",
       "metric": "brotli",
-      "limitBytes": 27136
+      "limitBytes": 23040
     }
   ]
 }

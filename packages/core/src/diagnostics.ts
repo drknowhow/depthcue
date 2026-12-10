@@ -9,6 +9,7 @@ import {
   LANGUAGE_PATTERN,
   LOGO_FILE_PATTERN,
   MODULE_SETTING_PATTERN,
+  PATH_DATA_PATTERN,
   URL_PATTERN,
 } from "./schema.ts";
 import type { Diagnostic } from "./types.ts";
@@ -82,6 +83,7 @@ export const PATTERN_HINTS: Record<string, string> = {
   [FONT_FILE_PATTERN]:
     'A font file is in the brand folder\'s fonts/, such as "fonts/Acme-Regular.woff2" (woff2, woff, ttf or otf).',
   [LOGO_FILE_PATTERN]: 'A logo is in the brand folder\'s logos/, such as "logos/acme.svg" (svg or png).',
+  [PATH_DATA_PATTERN]: 'Path data uses absolute M, L, C, Q and Z with numbers, such as "M10 10 L200 90 Z".',
   [IMAGE_FILE_PATTERN]:
     'An image is in the brand folder\'s images/, such as "images/cover.jpg" (jpg, png, webp or svg).',
   [FAMILY_PATTERN]: "Write the family name alone, without quotes, semicolons or braces.",

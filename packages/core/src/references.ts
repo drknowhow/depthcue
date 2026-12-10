@@ -1,7 +1,8 @@
 import { closest } from "./diagnostics.ts";
+import { elementIdsOf } from "./drawing.ts";
 import type { Diagnostic, Scene } from "./types.ts";
 
-type Kind = "summary" | "block" | "source" | "step";
+type Kind = "summary" | "block" | "element" | "source" | "step";
 
 function unknownTarget(
   file: string,
@@ -23,8 +24,9 @@ function unknownTarget(
 }
 
 /**
- * Facts the schema cannot state: ids are unique across a scene's summary, blocks, sources and steps, and
- * every reference points at something that exists. Expects a scene that already passed the structure check.
+ * Facts the schema cannot state: ids are unique across a scene's summary, blocks, the elements of its drawings,
+ * sources and steps, and every reference points at something that exists. A step may reveal an element as it reveals
+ * a block. Expects a scene that already passed the structure check.
  */
 export function checkReferences(scene: Scene, file: string): Diagnostic[] {
   const out: Diagnostic[] = [];
@@ -49,6 +51,8 @@ export function checkReferences(scene: Scene, file: string): Diagnostic[] {
   scene.blocks.forEach((block, i) => {
     claim(block.id, "block", `/blocks/${i}/id`);
   });
+  const elements = elementIdsOf(scene);
+  for (const element of elements) claim(element.id, "element", element.path);
   scene.sources?.forEach((source, i) => {
     claim(source.id, "source", `/sources/${i}/id`);
   });
@@ -58,7 +62,8 @@ export function checkReferences(scene: Scene, file: string): Diagnostic[] {
 
   const blockIds = scene.blocks.map((block) => block.id);
   const sourceIds = scene.sources?.map((source) => source.id) ?? [];
-  const revealable = scene.summary ? [scene.summary.id, ...blockIds] : blockIds;
+  const shown = [...blockIds, ...elements.map((element) => element.id)];
+  const revealable = scene.summary ? [scene.summary.id, ...shown] : shown;
 
   scene.summary?.evidenceIds.forEach((target, i) => {
     if (!blockIds.includes(target)) {
@@ -76,7 +81,9 @@ export function checkReferences(scene: Scene, file: string): Diagnostic[] {
   scene.steps?.forEach((step, i) => {
     step.reveal.forEach((target, j) => {
       if (!revealable.includes(target)) {
-        out.push(unknownTarget(file, `/steps/${i}/reveal/${j}`, target, "block or summary", revealable));
+        out.push(
+          unknownTarget(file, `/steps/${i}/reveal/${j}`, target, "block, element or summary", revealable),
+        );
       }
     });
   });

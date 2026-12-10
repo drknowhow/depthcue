@@ -72,6 +72,16 @@ const everyOp = [
   { op: "link.add", link: { id: "report", title: "Report", target: "assets/report.pdf" }, after: null },
   { op: "link.set", id: "report", set: { note: "The full report" } },
   { op: "link.remove", id: "report", to: "summary" },
+  {
+    op: "element.add",
+    scene: "opening",
+    block: "flow",
+    element: { id: "box", kind: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 60 },
+    after: null,
+  },
+  { op: "element.remove", scene: "opening", block: "flow", id: "box" },
+  { op: "element.move", scene: "opening", block: "flow", id: "box", after: null },
+  { op: "element.set", scene: "opening", block: "flow", id: "box", set: { label: "Plan", fill: "surface" } },
 ];
 const at = "2026-11-01T10:00:00.000Z";
 const everyCommentOp = [

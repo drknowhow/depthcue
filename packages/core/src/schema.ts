@@ -10,13 +10,14 @@
  * of an older scene stays exactly as written. 0.5 adds the deck's `links` and a block's or a source's `link`; it reads
  * text as 0.4 does. 0.6 adds an image block's `fit`, `crop`, `focus` and `decorative`, and a scene's `background`; it
  * reads text as 0.4 does. 0.7 adds the deck's `date` and `numbering`, a scene's `chrome`, and the brand's header and
- * footer `bands`; it reads text as 0.4 does.
+ * footer `bands`; it reads text as 0.4 does. 0.8 adds the `drawing` block and a pinned block's `frame.z`; it reads
+ * text as 0.4 does.
  */
-export const SCHEMA_VERSIONS = ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7"] as const;
+export const SCHEMA_VERSIONS = ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8"] as const;
 /** The version the tool writes into a new scene. 0.4 reads exactly as 0.3, so a new scene shows the same either way. */
 export const SCHEMA_VERSION = "0.4" as const;
 /** The versions a brand or a template file may declare: both came with 0.4. A test keeps this the tail of the list above. */
-export const BRAND_SCHEMA_VERSIONS = ["0.4", "0.5", "0.6", "0.7"] as const;
+export const BRAND_SCHEMA_VERSIONS = ["0.4", "0.5", "0.6", "0.7", "0.8"] as const;
 
 export const ID_PATTERN = "^[a-z][a-z0-9-]{1,63}$";
 export const ASSET_PATTERN = "^assets/(?!.*\\.\\.)[A-Za-z0-9][A-Za-z0-9._/-]*$";
@@ -78,6 +79,45 @@ export const TEXT_SIZES = ["s", "m", "l", "xl"] as const;
 export const TEXT_ALIGNS = ["start", "center", "end"] as const;
 export const COLUMN_KINDS = ["text", "number"] as const;
 export const CHART_KINDS = ["bar", "stacked-bar", "line", "area", "scatter", "donut"] as const;
+
+/** The kinds of element a drawing holds. */
+export const ELEMENT_KINDS = ["shape", "text", "line", "connector", "path"] as const;
+/** The outlines a shape element takes. Each has a PowerPoint preset of the same look. */
+export const SHAPES = [
+  "rect",
+  "round",
+  "ellipse",
+  "diamond",
+  "triangle",
+  "hexagon",
+  "cylinder",
+  "note",
+] as const;
+/** What fills or strokes an element: nothing, or a palette color by name, so a new palette recolors the drawing. */
+export const DRAW_COLORS = ["none", "bg", "surface", "line", "text", "muted", "action", "evidence"] as const;
+export const LINE_ROUTES = ["straight", "elbow", "curved"] as const;
+export const LINE_ENDS = ["none", "arrow", "dot", "bar"] as const;
+export const LINE_DASHES = ["solid", "dash", "dot"] as const;
+/** Which side of an element a connector leaves or meets. `auto` picks the side that faces the other end. */
+export const ANCHOR_SIDES = ["auto", "top", "right", "bottom", "left"] as const;
+/**
+ * How big a drawing may be. Coordinates are in the drawing's own units, `view` wide and tall (1600 by 900 when left
+ * out), which scale to the block's box without stretching.
+ */
+export const DRAWING_LIMITS = {
+  elements: 200,
+  points: 50,
+  pathPoints: 2000,
+  path: 24000,
+  view: 4000,
+  label: 300,
+  text: 1600,
+} as const;
+export const DRAWING_VIEW = { w: 1600, h: 900 } as const;
+/** How far a pinned block may be raised over others or lowered under them; below 0 it sits under the slots. */
+/** Path data a drawing keeps: absolute moves, lines, curves and closes, and numbers. */
+export const PATH_DATA_PATTERN = "^[MLCQZ0-9 ,.eE+-]+$";
+export const LAYER_LIMIT = 10;
 
 /**
  * The kinds of block a template slot accepts and a style applies to: a text block by its role, any other by its type.
@@ -211,6 +251,17 @@ const frame = {
   required: ["x", "y", "w", "h"],
   properties: { x: percent, y: percent, w: extent, h: extent },
 } as const;
+/**
+ * A block's frame: a frame, and its `z`, which stacks pinned blocks (higher in front) and, below 0, puts one under the
+ * blocks in slots. Left out, 0, and pinned blocks stack in block order.
+ */
+const blockFrame = {
+  ...frame,
+  properties: {
+    ...frame.properties,
+    z: { type: "integer", minimum: -LAYER_LIMIT, maximum: LAYER_LIMIT },
+  },
+} as const;
 const assetPath = { type: "string", pattern: ASSET_PATTERN, maxLength: 200 } as const;
 /** The point of a picture, in percent of its width and height, kept in view when `cover` cuts it. Left out, the center. */
 const focus = {
@@ -245,7 +296,7 @@ const textBlock = {
     size: { enum: TEXT_SIZES },
     align: { enum: TEXT_ALIGNS },
     sourceIds: idList,
-    frame,
+    frame: blockFrame,
     slot: id,
     style: id,
     link: id,
@@ -286,7 +337,7 @@ const imageBlock = {
     crop: frame,
     focus,
     sourceIds: idList,
-    frame,
+    frame: blockFrame,
     slot: id,
     style: id,
     link: id,
@@ -318,7 +369,7 @@ const barChartBlock = {
       },
     },
     sourceIds: idList,
-    frame,
+    frame: blockFrame,
     slot: id,
     style: id,
     link: id,
@@ -336,7 +387,7 @@ const clipBlock = {
     poster: assetPath,
     alt: { type: "string", minLength: 1, maxLength: 250 },
     sourceIds: idList,
-    frame,
+    frame: blockFrame,
     slot: id,
     style: id,
     link: id,
@@ -369,7 +420,7 @@ const contentsBlock = {
     id,
     type: { const: "contents" },
     of: { enum: CONTENTS_OF },
-    frame,
+    frame: blockFrame,
     slot: id,
     style: id,
   },
@@ -398,7 +449,7 @@ const tableBlock = {
     /** Whether the column labels show as a header row. Left out, they do. */
     header: { type: "boolean" },
     sourceIds: idList,
-    frame,
+    frame: blockFrame,
     slot: id,
     style: id,
     link: id,
@@ -433,11 +484,143 @@ const chartBlock = {
     },
     rows: /* @__PURE__ */ rows(2, DATA_LIMITS.series + 1),
     sourceIds: idList,
-    frame,
+    frame: blockFrame,
     slot: id,
     style: id,
     link: id,
   },
+} as const;
+
+const unit = { type: "number", minimum: 0, maximum: DRAWING_LIMITS.view } as const;
+const span = { type: "number", minimum: 1, maximum: DRAWING_LIMITS.view } as const;
+const point = { type: "array", minItems: 2, maxItems: 2, items: unit } as const;
+const drawColor = { enum: DRAW_COLORS } as const;
+/** What every element may say about how it looks and behaves, beside its own geometry. */
+const elementCommon = {
+  id,
+  /** Degrees clockwise about the element's center. */
+  rotate: { type: "number", minimum: -360, maximum: 360 },
+  opacity: { type: "number", minimum: 0.05, maximum: 1 },
+  /** Elements with the same group are selected and moved together. */
+  group: id,
+  /** A locked element is not picked or moved by a pointer in the editor; operations still change it. */
+  locked: { type: "boolean" },
+  fill: drawColor,
+  stroke: drawColor,
+  width: { type: "number", minimum: 0.5, maximum: 24 },
+  dash: { enum: LINE_DASHES },
+} as const;
+const label = { type: "string", minLength: 1, maxLength: DRAWING_LIMITS.label } as const;
+const box = { x: unit, y: unit, w: span, h: span } as const;
+const lineLook = {
+  route: { enum: LINE_ROUTES },
+  start: { enum: LINE_ENDS },
+  end: { enum: LINE_ENDS },
+  label,
+} as const;
+const anchorEnd = {
+  type: "object",
+  additionalProperties: false,
+  required: ["id"],
+  properties: { id, side: { enum: ANCHOR_SIDES } },
+} as const;
+const element = <Kind extends string, Properties extends object, Required extends readonly string[]>(
+  kind: Kind,
+  properties: Properties,
+  required: Required,
+) =>
+  ({
+    type: "object",
+    additionalProperties: false,
+    required: ["id", "kind", ...required],
+    properties: { kind: { const: kind }, ...elementCommon, ...properties },
+  }) as const;
+
+/**
+ * One thing in a drawing. A shape has an outline and may carry a label; a text is a box of text; a line runs through
+ * its points; a connector runs between two elements and follows them when they move, its path worked out when it is
+ * drawn; a path is a freehand or imported curve, written as absolute M, L, C, Q and Z commands. Text and labels are
+ * markup, as a text block's is.
+ */
+export const elementSchema = {
+  type: "object",
+  discriminator: { propertyName: "kind" },
+  oneOf: [
+    /* @__PURE__ */ element(
+      "shape",
+      {
+        shape: { enum: SHAPES },
+        ...box,
+        label,
+        tone: { enum: TONES },
+        size: { enum: TEXT_SIZES },
+      },
+      ["shape", "x", "y", "w", "h"],
+    ),
+    /* @__PURE__ */ element(
+      "text",
+      {
+        ...box,
+        text: { type: "string", minLength: 1, maxLength: DRAWING_LIMITS.text },
+        tone: { enum: TONES },
+        size: { enum: TEXT_SIZES },
+        align: { enum: TEXT_ALIGNS },
+      },
+      ["x", "y", "w", "h", "text"],
+    ),
+    /* @__PURE__ */ element(
+      "line",
+      { points: { type: "array", minItems: 2, maxItems: DRAWING_LIMITS.points, items: point }, ...lineLook },
+      ["points"],
+    ),
+    /* @__PURE__ */ element("connector", { from: anchorEnd, to: anchorEnd, ...lineLook }, ["from", "to"]),
+    /* @__PURE__ */ element(
+      "path",
+      {
+        d: { type: "string", minLength: 1, maxLength: DRAWING_LIMITS.path, pattern: PATH_DATA_PATTERN },
+      },
+      ["d"],
+    ),
+  ],
+} as const;
+
+/**
+ * A drawing: elements laid out in the drawing's own units, `view` wide and tall, drawn as one picture scaled to the
+ * block's box without stretching. Elements paint in order, the last on top. Like a picture, it needs alt text unless it
+ * is decorative; its texts are read out after it.
+ */
+const drawingBlock = {
+  type: "object",
+  additionalProperties: false,
+  required: ["id", "type", "elements"],
+  properties: {
+    id,
+    type: { const: "drawing" },
+    // The element type is too deep for the scene's generated type to carry, so types.ts reads it from elementSchema
+    // alone; the check uses the whole schema.
+    elements: {
+      type: "array",
+      maxItems: DRAWING_LIMITS.elements,
+      items: elementSchema as unknown as { type: "object" },
+    },
+    view: {
+      type: "object",
+      additionalProperties: false,
+      required: ["w", "h"],
+      properties: {
+        w: { type: "number", minimum: 100, maximum: DRAWING_LIMITS.view },
+        h: { type: "number", minimum: 100, maximum: DRAWING_LIMITS.view },
+      },
+    },
+    alt,
+    decorative: { type: "boolean" },
+    sourceIds: idList,
+    frame: blockFrame,
+    slot: id,
+    style: id,
+    link: id,
+  },
+  ...altUnlessDecorative,
 } as const;
 
 const source = {
@@ -512,7 +695,16 @@ export const sceneSchema = {
       items: {
         type: "object",
         discriminator: { propertyName: "type" },
-        oneOf: [textBlock, imageBlock, barChartBlock, clipBlock, tableBlock, chartBlock, contentsBlock],
+        oneOf: [
+          textBlock,
+          imageBlock,
+          barChartBlock,
+          clipBlock,
+          tableBlock,
+          chartBlock,
+          contentsBlock,
+          drawingBlock,
+        ],
       },
     },
     sources: { type: "array", maxItems: 32, items: source },
@@ -917,6 +1109,10 @@ export const OP_NAMES = [
   "link.add",
   "link.set",
   "link.remove",
+  "element.add",
+  "element.remove",
+  "element.move",
+  "element.set",
 ] as const;
 
 const object = { type: "object" } as const;
@@ -967,8 +1163,26 @@ export const opsSchema = {
       /* @__PURE__ */ op("block.remove", { scene: id, id }, ["scene", "id"]),
       /* @__PURE__ */ op("block.move", { scene: id, id, after: position }, ["scene", "id", "after"]),
       /* @__PURE__ */ op("block.set", { scene: id, id, set: changes }, ["scene", "id", "set"]),
-      /* @__PURE__ */ op("block.frame", { scene: id, id, frame }, ["scene", "id", "frame"]),
+      /* @__PURE__ */ op("block.frame", { scene: id, id, frame: blockFrame }, ["scene", "id", "frame"]),
       /* @__PURE__ */ op("block.unframe", { scene: id, id }, ["scene", "id"]),
+      /* @__PURE__ */ op("element.add", { scene: id, block: id, element: object, after: position }, [
+        "scene",
+        "block",
+        "element",
+      ]),
+      /* @__PURE__ */ op("element.remove", { scene: id, block: id, id }, ["scene", "block", "id"]),
+      /* @__PURE__ */ op("element.move", { scene: id, block: id, id, after: position }, [
+        "scene",
+        "block",
+        "id",
+        "after",
+      ]),
+      /* @__PURE__ */ op("element.set", { scene: id, block: id, id, set: changes }, [
+        "scene",
+        "block",
+        "id",
+        "set",
+      ]),
       /* @__PURE__ */ op("brand.set", { set: whole }, ["set"]),
       /* @__PURE__ */ op("style.set", { id, style: whole, set: changes }, ["id"]),
       /* @__PURE__ */ op("template.set", { id, template: whole, set: changes }, ["id"]),

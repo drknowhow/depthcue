@@ -174,6 +174,14 @@ function renderBlock(
     case "contents":
       node = renderContents(scene, block, ctx);
       break;
+    case "drawing":
+      // The drawing itself is drawn by the drawing renderer; until then the block keeps its place and its alt text.
+      node = h("figure", {
+        class: "dc-figure dc-drawing",
+        role: block.decorative ? "presentation" : "img",
+        "aria-label": block.decorative ? undefined : block.alt,
+      });
+      break;
   }
   node.dataset.id = block.id;
   node.classList.add("dc-block");
