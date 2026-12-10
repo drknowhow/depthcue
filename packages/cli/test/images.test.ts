@@ -113,7 +113,7 @@ describe("addImage", () => {
     expect(addImage(dir, png(6, 5), "a.png").asset).not.toBe(first.asset);
   });
 
-  it("refuses a file that is too large, not an image, or an SVG with script, and writes nothing", () => {
+  it("refuses a file that is too large, not an image, or an SVG with script in any spelling, and writes nothing", () => {
     const dir = deck();
     const before = readdirSync(join(dir, "assets")).sort();
     const refusal = (bytes: Buffer) => {
@@ -127,6 +127,13 @@ describe("addImage", () => {
     expect(refusal(png(2, 2, MAX_ASSET_BYTES))).toBe("too-large");
     expect(refusal(Buffer.from("%PDF-1.7"))).toBe("unsupported");
     expect(refusal(svg('viewBox="0 0 1 1"', "<script>alert(1)</script>"))).toBe("unsupported");
+    // Read as XML: a script under another prefix, and a link that spells javascript: with character references.
+    const prefixed =
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg"><s:script>alert(1)</s:script></svg>';
+    expect(refusal(Buffer.from(prefixed))).toBe("unsupported");
+    const encoded =
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="&#106;avascript:alert(1)"><rect width="1" height="1"/></a></svg>';
+    expect(refusal(Buffer.from(encoded))).toBe("unsupported");
     expect(readdirSync(join(dir, "assets")).sort()).toEqual(before);
   });
 });

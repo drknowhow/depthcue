@@ -80,6 +80,11 @@ export interface LayoutMeasure {
   words: number;
   /** Template slots whose blocks are bigger than the slot, by how many pixels, and the block that runs out of it. */
   slots?: Array<{ id: string; template: string; block: string; x: number; y: number }>;
+  /**
+   * Text in a drawing taller than its box: the drawing, the element, how many pixels it runs over, and the box height in
+   * the drawing's own units that would hold it. A label on a line has no height of its own, so `label` marks it.
+   */
+  drawingText?: Array<{ id: string; element: string; by: number; needs: number; label?: true }>;
   /** Parts of the brand's chrome that lie over a block, by how many pixels. */
   chrome?: Array<{ part: string; id: string; width: number; height: number }>;
   /**
@@ -353,6 +358,31 @@ export async function measureLayout(): Promise<LayoutMeasure> {
     }
   }
 
+  // A drawing's text box lets its text run over (the shape's outline shows the box), so the clipping check above does
+  // not see it. The text's own height is measured against the box instead, in the box's scale.
+  const drawingText: NonNullable<LayoutMeasure["drawingText"]> = [];
+  for (const box of scene.querySelectorAll<HTMLElement>(".dc-draw-text")) {
+    if (!visible(box)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    const content = range.getBoundingClientRect().height;
+    const frame = box.getBoundingClientRect().height;
+    if (box.clientHeight <= 0 || frame <= 0) continue;
+    const scale = frame / box.clientHeight;
+    const style = getComputedStyle(box);
+    const padding = (Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom)) * scale;
+    const over = content - (frame - padding);
+    if (over <= 2) continue;
+    const element = box.closest<SVGElement>("[data-el]");
+    drawingText.push({
+      id: owner(box),
+      element: element?.dataset.el ?? "",
+      by: Math.round(over),
+      needs: Math.ceil((content + padding) / scale),
+      ...(box.classList.contains("dc-draw-label") ? { label: true as const } : {}),
+    });
+  }
+
   // Over a brand picture the page's colors say nothing of what is under the text: the lines are noted, and the renderer
   // photographs the page without its text and measures the pixels.
   const picture = scene.querySelector(".dc-backdrop") !== null;
@@ -451,6 +481,7 @@ export async function measureLayout(): Promise<LayoutMeasure> {
     words,
     ...(slots.length > 0 ? { slots } : {}),
     ...(chrome.length > 0 ? { chrome } : {}),
+    ...(drawingText.length > 0 ? { drawingText } : {}),
     ...(crowded.length > 0 ? { sources: crowded } : {}),
     ...(lines.length > 0 ? { lines } : {}),
   };
@@ -701,6 +732,23 @@ export function layoutDiagnostics(
         ? `Raise the scene's background scrim (scene.set { background: { asset: "${scene.background.asset}", scrim: ${Math.min(100, scene.background.scrim + 30)} } }), pick a calmer or darker picture, or move the text where the picture is plain. The picture is measured as drawn, so the next render shows the change.`
         : "Raise the template's scrim, pick a calmer or darker picture, or move the text where the picture is plain. The picture is measured as drawn, so the next render shows the change.",
     );
+  }
+
+  for (const spill of measure.drawingText ?? []) {
+    const index = scene.blocks.findIndex((block) => block.id === spill.id);
+    const block = scene.blocks[index];
+    const at =
+      block?.type === "drawing" ? block.elements.findIndex((element) => element.id === spill.element) : -1;
+    out.push({
+      severity: "error",
+      code: "drawing-text-overflow",
+      file,
+      path: index < 0 ? "" : at < 0 ? `/blocks/${index}` : `/blocks/${index}/elements/${at}`,
+      message: `The text of "${spill.element}" in the drawing "${spill.id}" is ${spill.by}px taller than its ${spill.label ? "label" : "box"}, so it runs over the edge.`,
+      fix: spill.label
+        ? `Shorten the label of "${spill.element}"; a label sits on one or two lines.`
+        : `Shorten the text, give it size s, or make "${spill.element}" taller: element.set { h: ${spill.needs} } holds it at this size.`,
+    });
   }
 
   const small = new Map<string, TextSample>();

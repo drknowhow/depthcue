@@ -89,6 +89,14 @@ const ASSET_TEXT = `asset  Manages the images in the deck's assets folder. add c
        pixels and where the deck uses it. unused lists the ones nothing uses. remove deletes one, and is refused
        while a block, source or link names it. check warns about an image a scene uses that is over 4 MB.`;
 
+const DRAW_USAGE = `  depthcue draw <deck-folder> <scene> <drawing-id> <graph.json | file.svg | assets/x.svg> [--alt <text>]
+                [--base-rev <rev>] [--json]`;
+
+const DRAW_TEXT = `draw   Puts a diagram on a slide as a drawing a person can edit. A .json file is a graph (kind flow, tree, cycle or
+       timeline; nodes with id and label; edges with from and to), laid out for you. An SVG is converted into shapes,
+       lines, paths and text in the deck's colors, and what could not be converted is listed. A new drawing needs
+       --alt. Without --base-rev it prints the operations for depthcue apply; with it, it applies them.`;
+
 const OPEN_USAGE = `  depthcue open <file.dcue | deck-folder> [--port <n>] [--no-browser]
   depthcue file <deck-folder> [--json]
   depthcue register [--json]
@@ -131,6 +139,7 @@ ${BRAND_COMMANDS_USAGE}
 ${NEW_USAGE}
 ${LINK_USAGE}
 ${ASSET_USAGE}
+${DRAW_USAGE}
   depthcue comments list <deck-folder> [--all] [--json]
   depthcue comments apply <deck-folder> <ops.json> --base-rev <rev> [--json]
   depthcue diff <deck-folder> [--json]
@@ -189,6 +198,8 @@ ${LINK_TEXT}
 
 ${ASSET_TEXT}
 
+${DRAW_TEXT}
+
 comments Lists the comments kept beside the deck in comments.json (the open ones; --all adds the resolved ones),
        with the ones people asked the agent to act on marked "ask". apply changes them the way apply changes
        the deck: operations all or none, against the comments' own revision, which list prints. The comments
@@ -236,6 +247,7 @@ const VALUE_FLAGS = [
   "limit",
   "model",
   "effort",
+  "alt",
 ] as const;
 
 interface Parsed {
@@ -1243,6 +1255,26 @@ export function run(argv: readonly string[], io: Io, options: RunOptions = {}): 
     };
     return import("./links/command.ts")
       .then((links) => links.linkCommand(positional, flags, io, usage))
+      .catch((error: Error) => {
+        io.err(error.message);
+        return 2;
+      });
+  }
+  if (command === "draw") {
+    const stray =
+      force ||
+      replace ||
+      online ||
+      all ||
+      noNotes ||
+      portText !== undefined ||
+      values.kind !== undefined ||
+      values.brand !== undefined ||
+      renderFlags !== undefined;
+    return import("./draw-command.ts")
+      .then((drawing) =>
+        drawing.drawCommand(positional, { json, alt: values.alt, baseRev, stray }, io, usage),
+      )
       .catch((error: Error) => {
         io.err(error.message);
         return 2;

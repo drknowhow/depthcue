@@ -19,6 +19,7 @@ import {
 } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { assetRefs, type Diagnostic, type Doc, deckAssetRefs } from "@depthcue/core";
+import { svgProblem } from "./brand-import/svg.ts";
 
 export const MAX_ASSET_BYTES = 15 * 1024 * 1024;
 /** An image over this slows loading and grows exports; `asset-large` warns about one a scene uses. */
@@ -46,11 +47,9 @@ export function sniffImage(bytes: Buffer): ImageKind | undefined {
   }
   const head = bytes.subarray(0, 2048).toString("utf8").trimStart().toLowerCase();
   if (head.startsWith("<svg") || (head.startsWith("<?xml") && head.includes("<svg"))) {
-    const all = bytes.toString("utf8").toLowerCase();
-    // An image shown in <img> cannot run script, but an exported deck may be opened some other way. Keep it inert.
-    if (/<script|<foreignobject|\son[a-z]+\s*=|javascript:|<iframe|<embed|<object/.test(all))
-      return undefined;
-    return "svg";
+    // An image shown in <img> cannot run script, but an exported deck may be opened some other way. Keep it inert. The
+    // file is read as XML, as a brand's are, so a prefixed `<s:script>` or an entity-encoded `javascript:` is caught.
+    return svgProblem(bytes.toString("utf8")) === undefined ? "svg" : undefined;
   }
   return undefined;
 }

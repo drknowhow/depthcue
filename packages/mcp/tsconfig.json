@@ -11,6 +11,7 @@
       "@depthcue/cli/export": ["../cli/src/export.ts"],
       "@depthcue/cli/pptx": ["../cli/src/pptx/index.ts"],
       "@depthcue/cli/images": ["../cli/src/images.ts"],
+      "@depthcue/cli/draw": ["../cli/src/draw.ts"],
       "@depthcue/cli": ["../cli/src/index.ts"]
     }
   },
