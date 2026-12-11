@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "0.8",
+  "id": "drawings-demo",
+  "title": "Diagrams you can keep editing",
+  "language": "en",
+  "theme": "paper",
+  "scenes": ["flow", "sketch"]
+}
