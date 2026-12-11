@@ -4,6 +4,13 @@ Notable changes to Depthcue, newest first. Nothing has been released yet, so eve
 
 ## Unreleased
 
+### Attach a Claude session that is already running
+
+`depthcue control <deck> --attach "<session name>"` makes a running Claude session the deck's controller. Depthcue
+starts a relay on Haiku with the deck's tools and channel: it sends the editor's events to that session over Claude's
+session messages and runs the deck's tools when the session asks. See
+[a session that is already running](docs/comments-and-review.md#a-session-that-is-already-running).
+
 ### Helpers for the controller session
 
 `depthcue control` loads four helpers into Claude Code as a plugin: a reviewer that checks the deck and leaves

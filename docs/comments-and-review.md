@@ -159,6 +159,31 @@ the session decide; `/agents` in Claude Code lists them.
 `deck_render` without a `scene` checks every scene in one call and returns each scene's diagnostics without pictures,
 the way `depthcue render <deck>` does. The reviewer starts there.
 
+## A session that is already running
+
+`depthcue control <deck-folder> --attach "<session name>"` makes a Claude session that is already running the deck's
+controller, without restarting it. Claude sessions on one computer can message each other by name: `ListAgents` lists
+them and `SendMessage` sends. Depthcue cannot send those messages itself, so `control` starts a relay: a Claude Code
+session with the deck's tools and channel, named `depthcue relay <folder name>`, on Haiku unless `--model` says
+otherwise. The deck's saved model and effort are for a session that decides, so the relay does not use them.
+
+The relay:
+
+- finds the named session when it starts and tells it which deck it relays and which tools it can run;
+- sends it each editor event from the channel, unchanged;
+- runs the deck's tools when that session asks, and replies with what they returned;
+- does not act on messages from other sessions, and tells you about them in its terminal;
+- says so in its terminal when the named session is not listed or cannot be reached, and works with you there instead.
+
+Tell the attached session once that it controls the deck and should act on messages from the relay. A Claude session
+treats another session's message as information, not as its user's request. If the attached session has the deck's
+tools itself, from the MCP configuration in the README's "Connect an agent", it uses them and the relay only forwards events.
+
+Limits: each event and each request is a turn on the relay's model, and each message between the sessions takes
+seconds. The attached session must be in the session list on this computer; a cloud session can answer only while
+Remote Control is connected and allowed to. A session in another permission mode than the relay holds the relay's
+messages for your approval. The editor's Start session button starts an ordinary controller, not a relay.
+
 ## Related guides
 
 - [The editor](editor.md): the drawer, the storyboard and the rest of the editor.

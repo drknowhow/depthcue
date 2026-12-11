@@ -126,7 +126,7 @@ const USAGE = `Usage:
   depthcue apply <deck-folder> <ops.json> --base-rev <rev> [--json]
   depthcue serve <deck-folder> [--port <n>]
   depthcue edit <deck-folder> [--port <n>]
-  depthcue control <deck-folder> [--port <n>] [--model <name>] [--effort low|medium|high|xhigh|max] [--print]
+  depthcue control <deck-folder> [--port <n>] [--model <name>] [--effort low|medium|high|xhigh|max] [--attach <session>] [--print]
 ${OPEN_USAGE}
 ${EXPORT_USAGE}
   depthcue render <deck-folder> [scene] [--out <dir>] [--step <n>] [--width <px>] [--height <px>] [--json]
@@ -167,7 +167,9 @@ control Opens the editor and starts Claude Code beside it, as the deck's control
        Claude Code installed; set DEPTHCUE_CLAUDE to use another command. Claude Code asks you to confirm the
        channel when it starts. When the session ends, so does the editor. The model and effort come from
        controller.json beside the deck, which the editor's Settings write; --model and --effort win over
-       it. --print shows both commands and runs neither.
+       it. --print shows both commands and runs neither. --attach <session> makes a Claude session that is
+       already running the controller: the session started here is a relay on a small model that sends the
+       editor's events to it and runs the deck's tools when it asks. Tell that session it controls the deck.
 
 ${OPEN_TEXT}
 
@@ -248,6 +250,7 @@ const VALUE_FLAGS = [
   "model",
   "effort",
   "alt",
+  "attach",
 ] as const;
 
 interface Parsed {
@@ -1107,6 +1110,7 @@ export function run(argv: readonly string[], io: Io, options: RunOptions = {}): 
   if ((values.model !== undefined || values.effort !== undefined) && command !== "control") {
     return usage("--model and --effort belong to control.");
   }
+  if (values.attach !== undefined && command !== "control") return usage("--attach belongs to control.");
   if (command === "control") {
     if (!folder || positional.length > 1) return usage("control needs one deck folder.");
     if (
@@ -1118,26 +1122,30 @@ export function run(argv: readonly string[], io: Io, options: RunOptions = {}): 
       captions ||
       pptx.size > 0
     ) {
-      return usage("control takes a deck folder, --port, --model, --effort and --print.");
+      return usage("control takes a deck folder, --port, --model, --effort, --attach and --print.");
     }
     if (port !== undefined && !(Number.isInteger(port) && port >= 0 && port <= 65535)) {
       return usage("--port needs a whole number from 0 to 65535.");
     }
     const said = checkSettings({ model: values.model, effort: values.effort });
     if (!said.ok) return usage(said.message);
+    const attachText = values.attach;
     return import("./control.ts")
-      .then((control) =>
-        control.controlCommand(
+      .then((control) => {
+        const attach = attachText === undefined ? undefined : control.checkAttach(attachText);
+        if (attach && !attach.ok) return usage(attach.message);
+        return control.controlCommand(
           {
             folder,
             port: port ?? 4173,
             print: printOnly,
             claude: options.claude ?? control.claudeCommand(),
             settings: said.settings,
+            ...(attach ? { attach: attach.name } : {}),
           },
           io,
-        ),
-      )
+        );
+      })
       .catch((error: Error) => {
         io.err(error.message);
         return 2;
