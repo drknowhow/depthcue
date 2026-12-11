@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { run } from "../src/index.ts";
-import { compareVersions, installedVersion, type UpgradeDeps, upgradeCommand } from "../src/upgrade.ts";
+import { compareVersions, type UpgradeDeps, upgradeCommand, versionLine } from "../src/upgrade.ts";
 
 function capture() {
   const out: string[] = [];
@@ -29,11 +29,41 @@ describe("compareVersions", () => {
   });
 });
 
+describe("versionLine", () => {
+  const never = () => {
+    throw new Error("a release must not ask git");
+  };
+
+  it("prints a release's own version without asking git", () => {
+    expect(versionLine("0.6.0", never)).toBe("0.6.0");
+  });
+
+  it("names the release tag in a checkout, and the commits since it", () => {
+    expect(versionLine("0.0.0", () => "v0.6.0-0-g5a72d51")).toBe("0.6.0 (a checkout, not a release)");
+    expect(versionLine("0.0.0", () => "v0.6.0-3-gabc1234")).toBe(
+      "0.6.0+3.gabc1234 (a checkout, not a release)",
+    );
+    expect(versionLine("0.0.0", () => "v0.6.0-3-gabc1234-dirty")).toBe(
+      "0.6.0+3.gabc1234 with local changes (a checkout, not a release)",
+    );
+    expect(versionLine("0.0.0", () => "v1.0.0-rc.1-2-gabc1234")).toBe(
+      "1.0.0-rc.1+2.gabc1234 (a checkout, not a release)",
+    );
+  });
+
+  it("says so when there is no git or no tag", () => {
+    expect(versionLine("0.0.0", () => undefined)).toBe("0.0.0 (a checkout with no release tag)");
+    expect(versionLine("0.0.0", () => "5a72d51")).toBe("0.0.0 (a checkout with no release tag)");
+  });
+});
+
 describe("depthcue --version and --help", () => {
   it("prints the installed version", () => {
     const { io, out } = capture();
     expect(run(["--version"], io)).toBe(0);
-    expect(out).toEqual([installedVersion()]);
+    expect(out).toEqual([versionLine()]);
+    // This test runs in a checkout, whose package files say 0.0.0; the line must not be that bare number.
+    expect(out[0]).not.toBe("0.0.0");
     expect(run(["-v"], capture().io)).toBe(0);
   });
 
