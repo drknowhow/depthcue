@@ -245,6 +245,49 @@ describe("moving a pinned block", () => {
     expect(frameOf(TEXT)).toBeUndefined();
   });
 
+  it("pins a block that is in its area where it is let go, as one undo step", () => {
+    laidOut({ [PICTURE]: PICTURE_BOX });
+    expect(frameOf(PICTURE)).toBeUndefined();
+    down(blockNode(PICTURE), 200, 470);
+    move(360, 470);
+    // While the pointer is down the block is only drawn moved; the deck still has it in its area.
+    expect(blockNode(PICTURE).style.getPropertyValue("translate")).toBe("160px 0px");
+    expect(frameOf(PICTURE)).toBeUndefined();
+    up(360, 470);
+    expect(frameOf(PICTURE)).toEqual({ x: 20, y: 52, w: 30, h: 10 });
+    expect(selected()).toBe(true);
+    store.session.undo();
+    expect(frameOf(PICTURE)).toBeUndefined();
+  });
+
+  it("leaves a click on a block in its area a click, which pins nothing", () => {
+    laidOut({ [PICTURE]: PICTURE_BOX });
+    const spy = vi.spyOn(store.session, "apply");
+    down(blockNode(PICTURE), 200, 470);
+    move(201, 471);
+    up(201, 471);
+    expect(spy).not.toHaveBeenCalled();
+    expect(frameOf(PICTURE)).toBeUndefined();
+  });
+
+  it("puts a block in its area back where it stood when Escape takes the drag back", () => {
+    laidOut({ [PICTURE]: PICTURE_BOX });
+    down(blockNode(PICTURE), 200, 470);
+    move(360, 470);
+    pressEscape(document.body);
+    expect(blockNode(PICTURE).style.getPropertyValue("translate")).toBe("");
+    expect(frameOf(PICTURE)).toBeUndefined();
+  });
+
+  it("keeps a pinned block's layer when it is moved", () => {
+    pinnedPicture();
+    pin(PICTURE, { ...START, z: 2 });
+    down(blockNode(PICTURE), 200, 470);
+    move(360, 470);
+    up(360, 470);
+    expect(frameOf(PICTURE)).toEqual({ x: 20, y: 52, w: 30, h: 10, z: 2 });
+  });
+
   it("is not started from a control inside the block", () => {
     pinnedPicture();
     const button = document.createElement("button");

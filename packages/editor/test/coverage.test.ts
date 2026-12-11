@@ -221,6 +221,13 @@ const FRAMES = Object.fromEntries(
         reach: () => field(pinnedPop(id()), `frame:${name}`),
       },
     ]),
+    [
+      `scene.blocks<${type}>.frame.z`,
+      {
+        where: "Pinned chip, Bring forward and Send backward (or Ctrl+] and Ctrl+[)",
+        reach: () => find(pinnedPop(id()), "[data-tb='layer-forward']"),
+      },
+    ],
   ]),
 );
 
@@ -915,12 +922,8 @@ const PENDING: ReadonlyArray<[prefix: string, step: string]> = [
       [`scene.blocks<${type}>.style`, "BRANDS_AND_PPTX step 7, the Style menu"],
     ],
   ),
-  // Schema 0.8, by the steps of the drawings plan: z-order in step 4, the drawing editor in steps 4 and 5.
-  ...["text", "image", "bar-chart", "clip", "table", "chart", "contents"].map((type): [string, string] => [
-    `scene.blocks<${type}>.frame.z`,
-    "Drawings step 4, Bring forward and Send back",
-  ]),
-  ["scene.blocks<drawing>", "Drawings steps 4 and 5, Insert Drawing and the drawing tools"],
+  // Schema 0.8: the drawing block is added and moved by step 4, and its elements' fields get controls in step 5.
+  ["scene.blocks<drawing>", "Drawings step 5, the drawing tools and the element inspector"],
 ];
 const pending = (path: string) =>
   PENDING.some(

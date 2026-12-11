@@ -11,6 +11,7 @@ import {
   type Rect,
   resized,
   type Snapped,
+  slideIn,
   snapMove,
   snapResize,
   targetsOf,
@@ -23,7 +24,13 @@ export const DRAG_THRESHOLD = 3;
 const HANDLE = 10;
 
 /** A press on one of these belongs to it: a caret, a slider, a button, a link or a player's own controls. */
-const KEEPS_PRESS = "[data-edit], [data-slider], input, textarea, select, button, a, video";
+const KEEPS_PRESS =
+  "[data-edit], [data-slider], input, textarea, select, button, a, video, [data-drawing-open]";
+
+/**
+ * A press on one of these, in a block still in its area, stays where it is: a cell of a table, or a caret. Anywhere else on such a block a drag pins it and moves it.
+ */
+const KEEPS_SLOTTED = `${KEEPS_PRESS}, [data-cell], [contenteditable='true']`;
 
 export interface FrameDragHooks {
   /** A block was pressed or its grip taken: choose it. */
@@ -60,6 +67,8 @@ interface Gesture {
   others: Frame[];
   /** True once the pointer has gone far enough for this to be a drag and not a click. */
   live: boolean;
+  /** True for a block still in its area: the drag pins it where it is let go, which is one undo step. */
+  pins: boolean;
 }
 
 const sameFrame = (a: Frame, b: Frame) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
@@ -107,7 +116,10 @@ export function createFrameDrag(
    * a frame means nothing on screen.
    */
   function slideRect(): Rect | undefined {
-    const box = host.querySelector<HTMLElement>(".dc-pins")?.getBoundingClientRect();
+    const pins = host.querySelector<HTMLElement>(".dc-pins");
+    // With nothing pinned yet, the slide a first pin goes on is the one the Pin command measures against.
+    const view = pins ? undefined : host.querySelector<HTMLElement>(".dc-view");
+    const box = pins?.getBoundingClientRect() ?? (view && slideIn(view.getBoundingClientRect()));
     if (!box || box.width <= 0 || box.height <= 0) return undefined;
     return Math.abs(box.width / box.height - 16 / 9) < 0.02 ? box : undefined;
   }
@@ -169,6 +181,7 @@ export function createFrameDrag(
     if (!g.live) {
       if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
       g.live = true;
+      if (g.pins) hooks.select(g.id);
       host.dataset.framing = "";
       getSelection()?.removeAllRanges();
     }
@@ -191,7 +204,8 @@ export function createFrameDrag(
     }
     g.frame = result.frame;
     const node = nodeOf(g.id);
-    if (node) paint(node, result.frame);
+    if (node && g.pins) shift(node, g);
+    else if (node) paint(node, result.frame);
     drawGuides(result.guides, g.slide);
     hooks.changed();
   }
@@ -225,7 +239,8 @@ export function createFrameDrag(
       if (result.ok) return;
       hooks.hint(problemOf(result), true);
     }
-    if (node) paint(node, g.start);
+    if (node && g.pins) node.style.removeProperty("translate");
+    else if (node) paint(node, g.start);
     hooks.changed();
   }
 
@@ -241,12 +256,26 @@ export function createFrameDrag(
     finish(false);
   }
 
+  /** A block still in its area is drawn where it would be pinned by moving it, as it has no frame to paint. */
+  function shift(node: HTMLElement, g: Gesture) {
+    const dx = ((g.frame.x - g.start.x) / 100) * g.slide.width;
+    const dy = ((g.frame.y - g.start.y) / 100) * g.slide.height;
+    node.style.setProperty("translate", `${dx}px ${dy}px`);
+  }
+
   function begin(event: PointerEvent, id: string | undefined, kind: Gesture["kind"], corner?: Corner) {
     const current = scene();
-    const start = pinned(id);
     const slide = slideRect();
-    if (!current || id === undefined || !start || !slide) return;
-    hooks.select(id);
+    if (!current || id === undefined || !slide) return;
+    const node = nodeOf(id);
+    const frame = pinned(id);
+    // A block in its area starts from the box it fills now, so pinning it there changes nothing that is seen.
+    const start =
+      frame ?? (kind === "move" && node ? frameOver(node.getBoundingClientRect(), slide) : undefined);
+    if (!start) return;
+    const pins = frame === undefined;
+    // A press on a block in its area may still be a click, which chooses it the usual way; the drag chooses it once live.
+    if (!pins) hooks.select(id);
     gesture = {
       kind,
       id,
@@ -259,6 +288,7 @@ export function createFrameDrag(
       slide,
       others: othersOf(id, slide),
       live: false,
+      pins,
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", onUp);
@@ -280,14 +310,28 @@ export function createFrameDrag(
       return;
     }
     const node = target.closest<HTMLElement>(".dc-pinned");
-    if (node && !target.closest(KEEPS_PRESS)) begin(event, node.dataset.id, "move");
+    if (node && !target.closest(KEEPS_PRESS)) {
+      begin(event, node.dataset.id, "move");
+      return;
+    }
+    // A block still in its area: dragging it pins it where it is let go.
+    const block = target.closest<HTMLElement>(".dc-block[data-id]");
+    const id = block?.dataset.id;
+    if (
+      block &&
+      id !== undefined &&
+      !target.closest(KEEPS_SLOTTED) &&
+      scene()?.blocks.some((b) => b.id === id)
+    )
+      begin(event, id, "move");
   });
 
   // A picture or a text selection would otherwise start a drag of the browser's own, which ends the pointer events.
   host.addEventListener("dragstart", (event) => {
     const target =
       event.target instanceof Element ? event.target : (event.target as Node | null)?.parentElement;
-    if (target?.closest(".dc-pinned") && !target.closest("[data-edit]")) event.preventDefault();
+    if (target?.closest(".dc-pinned, .dc-block[data-id]") && !target.closest("[data-edit]"))
+      event.preventDefault();
   });
 
   // Under the toolbar, which is added to the overlay after this.

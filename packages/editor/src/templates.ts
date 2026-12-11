@@ -1,6 +1,7 @@
 import {
   type Block,
   type Doc,
+  elementIdsOf,
   hasPlaceholderAlt,
   LAYOUTS,
   type NewScene,
@@ -70,9 +71,9 @@ export function uniqueId(base: string, taken: ReadonlySet<string>): string {
   }
 }
 
-/** Every id a scene already uses; ids are unique across its claim, blocks, sources and steps. */
+/** Every id a scene already uses; ids are unique across its claim, blocks, sources, steps and drawn elements. */
 export function idsInScene(scene: Scene): Set<string> {
-  const ids = new Set<string>();
+  const ids = new Set<string>(elementIdsOf(scene).map((entry) => entry.id));
   if (scene.summary) ids.add(scene.summary.id);
   for (const block of scene.blocks) ids.add(block.id);
   for (const source of scene.sources ?? []) ids.add(source.id);
@@ -155,6 +156,37 @@ export function newBlock(scene: Scene, kind: NewBlockKind, asset?: string): Bloc
     case "clip":
       return { id, type: "clip", source: asset as string, alt: placeholderAlt(asset as string) };
   }
+}
+
+/**
+ * A new drawing: pinned over most of the slide with one box in it, so there is something to see and take hold of.
+ * Double-clicking it opens it for drawing.
+ */
+export function newDrawing(scene: Scene): Block {
+  const taken = idsInScene(scene);
+  const id = uniqueId(`${scene.id}-drawing`, taken);
+  const box = uniqueId(`${id}-box`, new Set([...taken, id]));
+  return {
+    id,
+    type: "drawing",
+    alt: "A drawing",
+    frame: { x: 10, y: 20, w: 80, h: 70 },
+    elements: [
+      {
+        id: box,
+        kind: "shape",
+        shape: "round",
+        x: 600,
+        y: 330,
+        w: 400,
+        h: 240,
+        label: "Box",
+        fill: "surface",
+        stroke: "line",
+        width: 2,
+      },
+    ],
+  };
 }
 
 /** The claim a scene gets when one is added: a line to replace, citing nothing yet. */

@@ -2,7 +2,7 @@ import type { Frame, Op } from "@depthcue/core";
 import { h } from "@depthcue/player";
 import { actionButton, numberField } from "./fields.ts";
 import { form, type Panel, type PanelHost } from "./panels.ts";
-import { ALIGNS, type Align, aligned } from "./pin.ts";
+import { ALIGNS, type Align, aligned, LAYER_LABEL, type LayerMove, layered } from "./pin.ts";
 
 const AXES = [
   ["x", "Left"],
@@ -61,6 +61,27 @@ export function framePanel(host: PanelHost, sceneId: string, id: string): Panel 
             ),
           ),
         ),
+        h(
+          "div",
+          { class: "ed-frame-align", role: "group", "aria-label": `Layer ${current.z ?? 0}` },
+          ...(["back", "backward", "forward", "front"] as const).map((how: LayerMove) => {
+            const scene = host.scene(sceneId);
+            const button = actionButton(
+              LAYER_LABEL[how],
+              () => {
+                const live = host.scene(sceneId);
+                const next = live && layered(live, id, how);
+                if (next) host.run([place(next)]);
+              },
+              { "data-tb": `layer-${how}` },
+            );
+            button.disabled = !scene || layered(scene, id, how) === undefined;
+            return button;
+          }),
+        ),
+        ...((current.z ?? 0) < 0
+          ? [h("p", { class: "ed-hint-text" }, "Under the slide's text. Choose it where nothing covers it.")]
+          : []),
       ];
     },
   );

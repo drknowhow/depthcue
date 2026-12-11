@@ -124,6 +124,17 @@ const richText = () => {
   return { node, commands };
 };
 
+/** A layer key on the chosen block: it does nothing to a block in its area, and moves a pinned one a layer. */
+const layerCase = (code: string, key: string, shiftKey: boolean, z: number) => {
+  laidOut({ [PICTURE]: [160, 450, 640, 90] });
+  blockNode(PICTURE).click();
+  const free = press(document, key, { code, ctrlKey: true, shiftKey });
+  expect(free.defaultPrevented).toBe(false);
+  press(document, "p");
+  press(document, key, { code, ctrlKey: true, shiftKey });
+  expect(frameOf(PICTURE)?.z).toBe(z);
+};
+
 /**
  * One case for every key in the table, by its id. A key added to the table, or taken out, fails the test below
  * until this list says what pressing it does.
@@ -202,6 +213,18 @@ const CASES: Record<string, () => void | Promise<void>> = {
     expect(frameOf(PICTURE)).toEqual({ x: 10, y: 50, w: 40, h: 10 });
     press(document, "p");
     expect(frameOf(PICTURE)).toBeUndefined();
+  },
+  "layer-forward"() {
+    layerCase("BracketRight", "]", false, 1);
+  },
+  "layer-front"() {
+    layerCase("BracketRight", "]", true, 1);
+  },
+  "layer-backward"() {
+    layerCase("BracketLeft", "[", false, -1);
+  },
+  "layer-back"() {
+    layerCase("BracketLeft", "[", true, -1);
   },
   toolbar() {
     blockNode(PICTURE).click();
@@ -372,6 +395,7 @@ describe("the table of shortcuts", () => {
       redo() {},
       save() {},
       pin: () => false,
+      layer: () => false,
       toolbar: () => false,
       palette() {},
       storyboard() {},

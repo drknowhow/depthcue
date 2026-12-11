@@ -61,6 +61,7 @@ describe("adding to the slide", () => {
       "Image",
       "Clip",
       "Contents",
+      "Drawing",
       "Claim",
       "Build order",
       "Comment",

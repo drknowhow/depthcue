@@ -3,6 +3,7 @@ import { chartCommands } from "./chartwire.ts";
 import { afterWhenMoving } from "./cleanup.ts";
 import type { Spot } from "./grid.ts";
 import type { Command } from "./palette.ts";
+import { LAYER_LABEL, type LayerMove, layered } from "./pin.ts";
 import type { Ribbon } from "./ribbon.ts";
 import { type CellAction, cellCommands } from "./tablecells.ts";
 import {
@@ -44,6 +45,10 @@ export interface CommandSources {
   paste?(): void;
   /** Whether Paste could find a block. Without it Paste is listed whenever the editor can paste. */
   canPaste?(): boolean;
+  /** Opens a drawing for drawing in, as a double-click on it does. */
+  drawIn?(id: string): void;
+  /** Moves a pinned block a layer up or down, or over or under the other pinned blocks. */
+  layer?(id: string, how: LayerMove): void;
   /** Moves a block one place along the slide's order, as the arrows of its toolbar do. */
   moveBlock?(id: string, direction: -1 | 1): void;
   /** Changes the kind of a chart, or turns an old bar chart into a chart of that kind, as one change. */
@@ -322,6 +327,36 @@ export function listCommands(from: CommandSources): Command[] {
       section: "place",
       run: () => from.togglePin(chosen),
     });
+    const drawIn = from.drawIn;
+    if (drawIn && block.type === "drawing") {
+      add({
+        id: "draw-in",
+        title: "Draw in the drawing: choose, move, resize and turn its shapes",
+        group: "The chosen block",
+        words: "drawing edit open shapes elements enter",
+        targets: ["block"],
+        label: "Edit drawing",
+        section: "edit",
+        run: () => drawIn(chosen),
+      });
+    }
+    const layer = from.layer;
+    if (layer && block.frame) {
+      for (const how of ["front", "forward", "backward", "back"] as const) {
+        if (layered(scene, chosen, how) === undefined) continue;
+        add({
+          id: `layer-${how}`,
+          title: `${LAYER_LABEL[how]}: the pinned block's layer`,
+          group: "The chosen block",
+          words: "layer order z above below over under arrange",
+          keys: from.keysOf(`layer-${how}`),
+          targets: ["block"],
+          label: LAYER_LABEL[how],
+          section: "place",
+          run: () => layer(chosen, how),
+        });
+      }
+    }
     const moveBlock = from.moveBlock;
     if (moveBlock) {
       const order = scene.blocks.map((candidate) => candidate.id);

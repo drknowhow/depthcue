@@ -50,6 +50,8 @@ export const PARTS = {
   controller: part(() => import("./controllerdialog.ts")),
   library: part(() => import("./imagelib.ts")),
   picture: part(() => import("./picture.ts")),
+  // Working inside a drawing: fetched the first time one is opened.
+  drawing: part(() => import("./drawedit.ts")),
   // The picker, the slots and the styles list Depthcue's own templates and styles too, so they wait for those as well.
   brand: part(() =>
     Promise.all([import("./branduse.ts"), loadBuiltIns()]).then(([module]) => {

@@ -218,8 +218,8 @@ function ghost(node: HTMLElement): HTMLElement {
 
 interface Entry {
   block: Block;
-  /** What stands in the flow: the block, or the room a pinned one keeps. */
-  slot: HTMLElement;
+  /** What stands in the flow: the block, or the room a pinned one keeps. A pinned drawing keeps none. */
+  slot: HTMLElement | null;
 }
 
 /**
@@ -369,10 +369,12 @@ export function renderScene(scene: Scene, ctx: RenderContext): HTMLElement {
     const style = ownOf(look?.styles, styleId);
     if (style) dress(node, style, block.type === "text" ? block : undefined);
     if (template && evidenceIds.has(block.id)) node.dataset.evidence = "";
-    return { block, node, slot: block.frame ? ghost(node) : node };
+    // A drawing lies over the slide, so pinned it keeps no room in its region: one drawn over a slide moves nothing.
+    const slot = !block.frame ? node : block.type === "drawing" ? null : ghost(node);
+    return { block, node, slot };
   });
   const nodes = (pick: (block: Block) => boolean) =>
-    blocks.filter((entry) => pick(entry.block)).map((entry) => entry.slot);
+    blocks.flatMap((entry) => (entry.slot && pick(entry.block) ? [entry.slot] : []));
   // Pinned blocks paint in order of z, and as written within one z; those below 0 go under the page's own content.
   const pinned = blocks
     .flatMap(({ block, node }) =>

@@ -59,6 +59,13 @@ describe("a drawing block", () => {
     expect(svg.getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("keeps no room in its region when pinned, as it lies over the slide", () => {
+    const section = renderScene(scene({ frame: { x: 0, y: 0, w: 100, h: 100 } }), ctx);
+    expect(section.querySelector(".dc-ghost")).toBeNull();
+    expect(section.querySelectorAll("figure.dc-drawing")).toHaveLength(1);
+    expect(section.querySelector(".dc-pins figure.dc-drawing")).not.toBeNull();
+  });
+
   it("uses a view it is given", () => {
     expect(svgOf(renderScene(scene({ view: { w: 800, h: 800 } }), ctx)).getAttribute("viewBox")).toBe(
       "0 0 800 800",
