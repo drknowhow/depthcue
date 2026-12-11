@@ -15,6 +15,7 @@ import {
   contentsOf,
   type Deck,
   type DeckStyle,
+  type DrawingBlock,
   parseTarget,
   type Scene,
   type TableBlock,
@@ -22,6 +23,7 @@ import {
 } from "@depthcue/core";
 import PptxGenJS from "pptxgenjs";
 import { type ChartPlaces, chartPlaces } from "./chartlayout.ts";
+import { drawingShapes } from "./drawing.ts";
 import type {
   Box,
   ColumnPlace,
@@ -1124,6 +1126,56 @@ function item(page: Page, entry: Item) {
       if (block.type === "bar-chart") barsBlock(page, block, entry);
       addCite(page, block, entry.cite);
       return;
+    case "drawing":
+      if (block.type === "drawing") drawingBlock(page, block, entry);
+      addCite(page, block, entry.cite);
+      return;
+  }
+}
+
+/**
+ * A drawing as native shapes, one per element, so a person can keep editing it in PowerPoint. An empty shape the size of
+ * the drawing, behind them, carries its alt text, since the writer has no group to put it on.
+ */
+function drawingBlock(page: Page, block: DrawingBlock, entry: Extract<Item, { kind: "drawing" }>) {
+  const drawn = drawingShapes(block, entry);
+  page.left.push(...drawn.left);
+  if (!block.decorative && block.alt) {
+    page.slide.addShape(page.pptx.ShapeType.rect, {
+      ...drawn.frame,
+      objectName: block.id,
+      fill: { type: "none" },
+    });
+    page.alts[block.id] = block.alt;
+  }
+  for (const part of drawn.parts) {
+    const look = {
+      x: part.x,
+      y: part.y,
+      w: part.w,
+      h: part.h,
+      objectName: part.name,
+      ...(part.rotate ? { rotate: part.rotate } : {}),
+      fill: part.fill ?? { type: "none" as const },
+      ...(part.line ? { line: part.line } : {}),
+      ...(part.rectRadius ? { rectRadius: part.rectRadius } : {}),
+    };
+    if (part.text) {
+      useInk(page, part.text.ink);
+      page.slide.addText(flowRuns(part.text.flow, part.text.ink, page.context), {
+        ...look,
+        shape: part.shape as PptxGenJS.ShapeType,
+        margin: part.text.margin,
+        valign: part.text.valign,
+        fit: "none",
+        wrap: true,
+      });
+    } else {
+      page.slide.addShape(part.shape as PptxGenJS.ShapeType, {
+        ...look,
+        ...(part.points ? { points: part.points } : {}),
+      });
+    }
   }
 }
 

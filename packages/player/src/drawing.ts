@@ -1,4 +1,5 @@
 import {
+  DRAWING_TEXT,
   type DrawingBlock,
   type DrawingElement,
   labelPointOf,
@@ -25,9 +26,6 @@ function s<K extends keyof SVGElementTagNameMap>(
   for (const child of children) if (child) element.append(child);
   return element;
 }
-
-/** Text sizes in the drawing's own units: a drawing's words scale with it, as a picture's would. */
-export const DRAWING_TEXT = { s: 22, m: 28, l: 36, xl: 48 } as const;
 
 const paint = (color: string | undefined, fallback: string): string => {
   const role = color ?? fallback;

@@ -487,3 +487,91 @@ describe("an exported scene with pinned blocks", () => {
     expect(problems).toEqual([]);
   });
 });
+
+describe("an exported scene with a drawing", () => {
+  /** Adds a scene holding a drawing pinned over the slide, whose connector comes with the first step. */
+  function addDrawingScene(deck: string): void {
+    const deckFile = join(deck, "deck.json");
+    const manifest = JSON.parse(readFileSync(deckFile, "utf8"));
+    writeFileSync(deckFile, JSON.stringify({ ...manifest, scenes: [...manifest.scenes, "diagram"] }));
+    writeFileSync(
+      join(deck, "scenes", "diagram.json"),
+      JSON.stringify({
+        schemaVersion: "0.8",
+        id: "diagram",
+        title: "A diagram",
+        layout: "title",
+        blocks: [
+          { id: "diagram-heading", type: "text", role: "heading", text: "How it ships" },
+          {
+            id: "ship-drawing",
+            type: "drawing",
+            alt: "Plan leads to ship.",
+            frame: { x: 10, y: 30, w: 80, h: 60 },
+            elements: [
+              {
+                id: "plan-box",
+                kind: "shape",
+                shape: "round",
+                x: 100,
+                y: 300,
+                w: 400,
+                h: 200,
+                label: "Plan",
+              },
+              {
+                id: "ship-box",
+                kind: "shape",
+                shape: "ellipse",
+                x: 1100,
+                y: 300,
+                w: 400,
+                h: 200,
+                label: "Ship",
+              },
+              {
+                id: "plan-to-ship",
+                kind: "connector",
+                from: { id: "plan-box" },
+                to: { id: "ship-box" },
+                end: "arrow",
+              },
+              { id: "scribble", kind: "path", d: "M100 800 C300 700 500 900 700 800", stroke: "action" },
+            ],
+          },
+        ],
+        steps: [{ id: "diagram-s1", reveal: ["plan-to-ship"] }],
+      }),
+    );
+  }
+
+  it("draws every element from the folder, in the deck's colors, and builds up with its steps", async () => {
+    addDrawingScene(folder);
+    await page.goto(`${exportTo(folder, "out")}#/diagram`);
+    await scene("diagram").waitFor();
+    await settled();
+    const elements = page.locator("[data-id='ship-drawing'] svg.dc-draw [data-el]");
+    expect(await elements.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-el")))).toEqual([
+      "plan-box",
+      "ship-box",
+      "plan-to-ship",
+      "scribble",
+    ]);
+    expect(await page.locator("[data-id='ship-drawing']").getAttribute("aria-label")).toBe(
+      "Plan leads to ship.",
+    );
+    expect(await page.locator("[data-el='plan-box']").textContent()).toBe("Plan");
+    // Its colors are the deck's palette by name, which the exported page resolves to a real color.
+    const fill = await page
+      .locator("[data-el='scribble'] path")
+      .evaluate((node) => getComputedStyle(node).stroke);
+    expect(fill).toMatch(/^rgb/);
+    const connector = page.locator("[data-el='plan-to-ship']");
+    expect(await connector.getAttribute("data-revealed")).toBe("false");
+    await page.keyboard.press("ArrowRight");
+    await settled();
+    expect(await connector.getAttribute("data-revealed")).toBe("true");
+    expect(blocked).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+});

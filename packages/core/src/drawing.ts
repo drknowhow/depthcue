@@ -19,6 +19,9 @@ type Line = Extract<DrawingElement, { kind: "line" }>;
 type Connector = Extract<DrawingElement, { kind: "connector" }>;
 type Boxed = Shape | TextElement;
 
+/** Text sizes in a drawing's own units: a drawing's words scale with it, as a picture's would. */
+export const DRAWING_TEXT = { s: 22, m: 28, l: 36, xl: 48 } as const;
+
 export const isDrawing = (block: Block): block is DrawingBlock => block.type === "drawing";
 export const viewOf = (drawing: Pick<DrawingBlock, "view">): { w: number; h: number } =>
   drawing.view ?? DRAWING_VIEW;
