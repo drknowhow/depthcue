@@ -28,6 +28,15 @@ and the PowerPoint export keeps each of these. The schema is 0.6, and older deck
 the Pictures section of [the editor](editor.md#pictures), with [placing blocks](placement.md#pictures-in-a-frame) and
 [the export](export.md#pictures); the build record is [IMAGES.md](IMAGES.md).
 
+**Drawings, 2026-12-10.** A slide can hold a diagram as separate objects instead of a picture: a `drawing` block of
+shapes, text, lines, connectors and freehand paths, colored by palette role. An agent lays one out from a graph or
+converts an SVG with `deck_draw` or `depthcue draw`, and changes elements with the element operations. A person opens
+it in the editor and draws, connects, types, restyles, groups and reorders by hand. Dragging any block pins it, and
+pinned blocks have a z-order. The PowerPoint export writes each element as a native shape. The schema is 0.8, and older
+decks load unchanged. This is a canvas inside a block, under the same checks as everything else: the slide itself still
+has layouts, so the lines below that rule out "a freeform canvas" still hold for the slide. The user guide is
+[drawings](drawings.md).
+
 ## Thesis
 
 Depthcue is an open-source format and player for explanations that an agent can write, a human can repair, and both
@@ -207,8 +216,8 @@ not.
 
 **Not in v1.0, planned for 1.x.** Live multi-user editing with a server op log and conflict UI; audience
 follow-along, scene questions and agent answers grounded in the deck with citations; scenario calculator; code
-walkthrough; Google Slides and Keynote import; native wrapper; live voice co-presenter. **Not planned:** freeform
-canvas, 3D, a marketplace, VR.
+walkthrough; Google Slides and Keynote import; native wrapper; live voice co-presenter. **Not planned:** a freeform
+slide canvas without layouts (drawings, a canvas inside a block, are in; see the status note), 3D, a marketplace, VR.
 
 **Video semantics.** A branching deck has no single movie. Video export takes a chosen route, an interaction
 state and a narration track.

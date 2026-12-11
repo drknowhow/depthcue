@@ -4,6 +4,36 @@ Notable changes to Depthcue, newest first. Nothing has been released yet, so eve
 
 ## Unreleased
 
+### Drawings: diagrams an agent and a person can both edit
+
+A `drawing` block holds a diagram as separate elements, in paint order: shapes (box, rounded box, ellipse, diamond,
+triangle, hexagon, cylinder, note), text, lines, connectors that follow the shapes they join, and freehand paths.
+Colors are palette roles, so a new palette or a brand recolors a drawing. Element ids share the scene's ids, so a
+reveal step can build a diagram up one element at a time. The schema is 0.8, and older decks load unchanged.
+
+- **Agents.** `deck_draw` and `depthcue draw` lay out a graph (flow, tree, cycle or timeline), or convert an SVG into
+  elements in the deck's colors and list what could not be converted. `deck_apply` gains `element.add`, `element.set`,
+  `element.move` and `element.remove`. `deck_render` reports drawing text taller than its box.
+- **Editor.** Double-click a drawing to work inside it.
+  - Tools: Select, Box, Ellipse, Diamond, Text, Line, Arrow, Connector and Pen, each with a key.
+  - Editing: choose, marquee, move with snapping guides, resize, turn, and drag a line's points. Type labels in place.
+  - An inspector for fill, line, width, dash, opacity, words and line ends.
+  - Commands: cut, copy, paste, duplicate, group, lock and element order, from a bar, the keyboard and a right-click
+    menu.
+  - Insert gets Drawing.
+- **Blocks.** Dragging a block by its body pins it where it is let go. Pinned blocks get a layer, `frame.z`, with Bring
+  forward, Send backward, Bring to front and Send to back (`Ctrl+]`, `Ctrl+[`). A layer below 0 is drawn under the
+  page's text.
+- **Player.** Drawings are drawn as SVG built from the data, never from markup. Words are real text in the deck's
+  fonts, and the reading view gives the alt text and the words.
+- **Export.** The offline folder draws drawings as the player does. The PowerPoint export writes each element as a
+  native, editable shape. The report says what PowerPoint does not keep: connectors become lines that do not follow
+  their shapes, groups are not kept, and a bar end is drawn plain.
+- **SVG pictures** are now screened by parsing them as XML, not with a pattern.
+
+See [drawings](docs/drawings.md). The fixture deck `fixtures/decks/drawings` shows a laid-out flow and a hand-built
+sketch.
+
 ### Open a deck with a double-click
 
 - `depthcue new` writes `<folder>.dcue` beside `deck.json`. The file holds no part of the deck: it marks the folder,

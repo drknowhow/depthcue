@@ -87,6 +87,11 @@ Who does what:
 Raw hex colors on a single block, uploading your own fonts, per-block animation, bring-to-front and send-to-back
 (block order is reading order), donut charts beyond 6 parts, editable PPTX export (0.7 in `docs/PLAN.md`).
 
+Later (2026-12-10, schema 0.8): pinned blocks got a z-order, `frame.z` from -10 to 10, with Bring forward, Send backward,
+Bring to front and Send to back. Block order is still reading order; `frame.z` only decides which pinned block is drawn
+on top. Drawing blocks hold their own shapes and lines, still in palette roles and never hex, and the PowerPoint
+export writes them as native shapes. See [drawings](drawings.md).
+
 Declined in review:
 
 - Stable ids for table rows and columns: data cells are edited as whole rows with `block.set`, and optional ids can

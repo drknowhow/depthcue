@@ -1,0 +1,161 @@
+{
+  "schemaVersion": "0.8",
+  "id": "flow",
+  "title": "How a deck gets made",
+  "layout": "title",
+  "blocks": [
+    {
+      "id": "flow-heading",
+      "type": "text",
+      "role": "heading",
+      "text": "From brief to talk in five steps",
+      "frame": {
+        "x": 7,
+        "y": 6,
+        "w": 86,
+        "h": 26
+      }
+    },
+    {
+      "id": "flow-diagram",
+      "type": "drawing",
+      "alt": "A flow: brief, the agent drafts the scenes, checks, a person reviews and edits, then the talk.",
+      "view": {
+        "w": 1760,
+        "h": 168
+      },
+      "elements": [
+        {
+          "id": "brief",
+          "kind": "shape",
+          "shape": "round",
+          "x": 30,
+          "y": 36.0,
+          "w": 180,
+          "h": 96,
+          "label": "Brief"
+        },
+        {
+          "id": "draft",
+          "kind": "shape",
+          "shape": "round",
+          "x": 330,
+          "y": 30.0,
+          "w": 340,
+          "h": 108,
+          "label": "Agent drafts the scenes"
+        },
+        {
+          "id": "check",
+          "kind": "shape",
+          "shape": "diamond",
+          "x": 790,
+          "y": 36.0,
+          "w": 180,
+          "h": 96,
+          "label": "Checks"
+        },
+        {
+          "id": "review",
+          "kind": "shape",
+          "shape": "round",
+          "x": 1090,
+          "y": 30.0,
+          "w": 340,
+          "h": 108,
+          "label": "Person reviews and edits"
+        },
+        {
+          "id": "present",
+          "kind": "shape",
+          "shape": "round",
+          "x": 1550,
+          "y": 36.0,
+          "w": 180,
+          "h": 96,
+          "label": "Present",
+          "tone": "action"
+        },
+        {
+          "id": "flow-diagram-link-1",
+          "kind": "connector",
+          "from": {
+            "id": "brief",
+            "side": "auto"
+          },
+          "to": {
+            "id": "draft",
+            "side": "auto"
+          },
+          "route": "elbow",
+          "end": "arrow"
+        },
+        {
+          "id": "flow-diagram-link-2",
+          "kind": "connector",
+          "from": {
+            "id": "draft",
+            "side": "auto"
+          },
+          "to": {
+            "id": "check",
+            "side": "auto"
+          },
+          "route": "elbow",
+          "end": "arrow"
+        },
+        {
+          "id": "flow-diagram-link-3",
+          "kind": "connector",
+          "from": {
+            "id": "check",
+            "side": "auto"
+          },
+          "to": {
+            "id": "review",
+            "side": "auto"
+          },
+          "route": "elbow",
+          "end": "arrow"
+        },
+        {
+          "id": "flow-diagram-link-4",
+          "kind": "connector",
+          "from": {
+            "id": "review",
+            "side": "auto"
+          },
+          "to": {
+            "id": "present",
+            "side": "auto"
+          },
+          "route": "elbow",
+          "end": "arrow"
+        }
+      ],
+      "frame": {
+        "x": 5,
+        "y": 54.37,
+        "w": 90,
+        "h": 15.27
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "flow-agent",
+      "reveal": ["flow-diagram-link-1", "draft"]
+    },
+    {
+      "id": "flow-person",
+      "reveal": [
+        "flow-diagram-link-2",
+        "check",
+        "flow-diagram-link-3",
+        "review",
+        "flow-diagram-link-4",
+        "present"
+      ]
+    }
+  ]
+}

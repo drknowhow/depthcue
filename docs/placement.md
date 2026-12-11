@@ -68,6 +68,18 @@ and is pressed when the picture fills.
 On a picture that fills its box, crop mode draws the crop window at the crop's own proportions, so it can run past the
 box. For a very tall or very wide crop its handles can then lie outside the slide, where only the keyboard reaches them.
 
+Dragging a block that still sits in its area by its body, not its grip, pins it where you let go. The pin and the
+move are one step of Undo.
+
+## Layers
+
+Pinned blocks can overlap, and `frame.z` decides which is drawn on top: from -10 to 10, 0 when it is left out, and
+blocks with the same value in block order. A block below 0 is drawn under the page's own text, which suits a panel or
+a picture behind words. The Pinned chip and the command menu have Send to back, Send backward, Bring forward and Bring
+to front, and `Ctrl+[` and `Ctrl+]` do the same (with Shift, to the back or the front). Moving and resizing keep the
+layer. Layers came with schema 0.8. Inside a [drawing](drawings.md) the same commands and keys reorder the drawing's
+own elements.
+
 ## What pinning changes
 
 A frame is the block's position and size as percentages of a 16 by 9 slide: `x` and `y` from 0 to 100, `w` and `h`
@@ -106,5 +118,6 @@ frame. Slides are 16 by 9 only; other shapes would need their own frames.
 
 ## Related guides
 
+- [Drawings](drawings.md): a block of shapes, lines and text that you draw on.
 - [The editor](editor.md): the rest of the editor.
 - [Comments and review](comments-and-review.md): notes on a block, and the agent's changes.

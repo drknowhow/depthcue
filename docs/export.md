@@ -47,6 +47,9 @@ An image's `crop`, `fit` and `focus`, a scene's `background` and a decorative pi
   and the background replaces any color the slide had. A decorative picture gets an empty description and
   PowerPoint's own "decorative" mark. With `--pictures` each slide is one picture of the drawn scene, so all of this is
   as drawn.
+- **Drawings.** The folder draws a drawing as the player does, in the deck's colors and with its build steps. The
+  PowerPoint export writes each element as a native shape that can be edited there; connectors become lines that no
+  longer follow their shapes, and groups are not kept. See [drawings](drawings.md#exporting).
 - **Not carried over.** On a scene that uses a brand template and has its own background, the brand's logo plate stays
   as the template drew it for the template's own ground, and may sit badly on the new picture.
 

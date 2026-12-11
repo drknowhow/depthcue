@@ -9,6 +9,15 @@ The PowerPoint export keeps every one of them.
 
 ## Today
 
+This section is the state on 2026-11-04, before this plan. Two lines in it no longer hold:
+
+- An agent adds a file with `deck_asset` or `depthcue asset add` (step 2 below).
+- An SVG is screened by parsing it as XML (`svgProblem`), not with a pattern; this changed with the drawings work in
+  December 2026.
+
+A diagram that people should be able to change belongs in a [drawing](drawings.md), not in an SVG picture:
+`deck_draw` converts an SVG into one.
+
 - An image block has `asset`, `alt`, `caption`, `sourceIds`, `frame`, `slot`, `style` and `link` (`imageBlock` in
   `packages/core/src/schema.ts`).
 - The player draws `<figure><img>` with `object-fit: contain`, at most 62% of the slide's height in a layout. A

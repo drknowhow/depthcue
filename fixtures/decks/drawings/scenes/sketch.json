@@ -1,0 +1,156 @@
+{
+  "schemaVersion": "0.8",
+  "id": "sketch",
+  "title": "A sketch",
+  "layout": "title",
+  "blocks": [
+    {
+      "id": "sketch-heading",
+      "type": "text",
+      "role": "heading",
+      "text": "An agent draws, a person refines",
+      "frame": {
+        "x": 7,
+        "y": 6,
+        "w": 86,
+        "h": 26
+      }
+    },
+    {
+      "id": "sketch-drawing",
+      "type": "drawing",
+      "alt": "The agent's draft goes into one deck file, which the person edits by hand; both see each other's changes.",
+      "frame": {
+        "x": 5,
+        "y": 34,
+        "w": 90,
+        "h": 60
+      },
+      "view": {
+        "w": 1600,
+        "h": 800
+      },
+      "elements": [
+        {
+          "id": "agent-box",
+          "kind": "shape",
+          "shape": "round",
+          "x": 80,
+          "y": 120,
+          "w": 360,
+          "h": 180,
+          "label": "Agent",
+          "size": "l",
+          "group": "makers-group"
+        },
+        {
+          "id": "person-box",
+          "kind": "shape",
+          "shape": "round",
+          "x": 80,
+          "y": 500,
+          "w": 360,
+          "h": 180,
+          "label": "Person",
+          "size": "l",
+          "group": "makers-group"
+        },
+        {
+          "id": "deck-file",
+          "kind": "shape",
+          "shape": "note",
+          "x": 700,
+          "y": 290,
+          "w": 300,
+          "h": 220,
+          "label": "deck.json",
+          "fill": "surface",
+          "stroke": "action",
+          "width": 3
+        },
+        {
+          "id": "agent-writes",
+          "kind": "connector",
+          "from": {
+            "id": "agent-box"
+          },
+          "to": {
+            "id": "deck-file",
+            "side": "left"
+          },
+          "route": "curved",
+          "end": "arrow",
+          "label": "deck_draw"
+        },
+        {
+          "id": "person-edits",
+          "kind": "connector",
+          "from": {
+            "id": "person-box"
+          },
+          "to": {
+            "id": "deck-file",
+            "side": "left"
+          },
+          "route": "elbow",
+          "end": "arrow",
+          "dash": "dash",
+          "label": "edits by hand"
+        },
+        {
+          "id": "slide-out",
+          "kind": "shape",
+          "shape": "rect",
+          "x": 1220,
+          "y": 300,
+          "w": 300,
+          "h": 200,
+          "label": "Slide and PowerPoint",
+          "fill": "bg",
+          "rotate": -4
+        },
+        {
+          "id": "file-to-slide",
+          "kind": "connector",
+          "from": {
+            "id": "deck-file"
+          },
+          "to": {
+            "id": "slide-out"
+          },
+          "end": "arrow",
+          "width": 3,
+          "stroke": "action"
+        },
+        {
+          "id": "margin-note",
+          "kind": "text",
+          "x": 1080,
+          "y": 580,
+          "w": 500,
+          "h": 130,
+          "text": "Every element is an object: *select it*, move it, or ask the agent to.",
+          "tone": "muted",
+          "size": "m"
+        },
+        {
+          "id": "underline",
+          "kind": "path",
+          "d": "M1090 720 C1200 700 1310 740 1420 710 C1480 694 1530 706 1570 702",
+          "stroke": "evidence",
+          "width": 3
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "sketch-person",
+      "reveal": ["person-box", "person-edits"]
+    },
+    {
+      "id": "sketch-out",
+      "reveal": ["file-to-slide", "slide-out", "margin-note", "underline"]
+    }
+  ]
+}

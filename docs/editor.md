@@ -47,8 +47,8 @@ the files as they are. Keep mine as copy hands you your version as a file first 
   and use the arrow keys (Shift moves five steps). Labels are typed in place.
 - **Images.** Drop or paste a file on the image, or open the library from Image in the Insert menu. Alt text is
   flagged until you write it, or mark the picture Decorative. Crop, fit and focus are in [Pictures](#pictures).
-- **Adding.** The quick bar at the foot of the stage has an Insert menu that lists Text, Chart, Table, Image, Clip and
-  Claim. The rest of the bar is Script, Build order, Comment, Everything and `?`. `T`, `C` and `I` add a text, a chart
+- **Adding.** The quick bar at the foot of the stage has an Insert menu that lists Text, Chart, Table, Image, Clip,
+  Drawing and Claim. The rest of the bar is Script, Build order, Comment, Everything and `?`. `T`, `C` and `I` add a text, a chart
   or an image from the keyboard without opening the menu. An area of the slide that holds nothing shows a dashed place;
   click it to add there.
 - **Moving and zooming.** `[` and `]` change slide, and so does a press on a scene in the strip. The footer shows
@@ -58,7 +58,11 @@ the files as they are. Keep mine as copy hands you your version as a file first 
 - **Scenes.** Each scene in the strip has a More button that opens the scene's menu, the one a right-click opens, with
   Duplicate, Delete, Move earlier and Move later among its entries. The Add slide tile after the last scene adds a
   scene after the one on show. The layout choice and From a template… are below it. Drag a scene to move it.
-- **Moving between areas.** Drag a block by the grip beside it. See [Placing blocks](placement.md).
+- **Moving between areas.** Drag a block by the grip beside it. Dragging a block by its body instead pins it where you
+  let go. See [Placing blocks](placement.md).
+- **Drawings.** Double-click a drawing, or press Edit drawing in its toolbar, to work inside it: a bar under it has
+  tools for boxes, ellipses, diamonds, text, lines, arrows, connectors and a pen, an inspector for the chosen elements,
+  and commands to group, lock, reorder, copy and paste them. `Esc` leaves. See [Drawings](drawings.md).
 - **Build order.** The Build order button puts a badge on each block. Press a badge to choose the step that reveals
   that block, or to start a new step.
 - **Layout, lead and style.** The top bar sets a scene's layout and who leads it (human, agent or shared). The Deck
