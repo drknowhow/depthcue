@@ -16,6 +16,7 @@
       "!docs/demo/demo.json",
       "!docs/demo/transcript.json",
       "!docs/design",
+      "!packages/cli/agent/agents",
       "!pnpm-lock.yaml"
     ]
   },

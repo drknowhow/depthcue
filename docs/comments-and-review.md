@@ -138,6 +138,27 @@ deck: the revision does not move, an export leaves it out, and the page does not
 `depthcue control` reads it, and `--model` and `--effort` win over it. What Start runs always comes from the saved file,
 never from the page's request, and a model name is limited to letters, digits and `. _ : -`.
 
+## Helpers
+
+`depthcue control` also loads a Claude Code plugin, `--plugin-dir` pointing at `agent/` in the installed package, with
+four helpers the session can hand work to. Each sees only the deck tools it needs:
+
+| Helper                | Deck tools                                   | What it does                                                                 |
+| --------------------- | -------------------------------------------- | ---------------------------------------------------------------------------- |
+| `depthcue:reviewer`   | `deck_get`, `deck_render`, `deck_comment`    | Checks every scene and each claim against its sources; leaves comments.     |
+| `depthcue:diagrammer` | `deck_get`, `deck_draw`, `deck_apply`, `deck_render` | Draws or fixes one diagram and renders until the scene has no diagnostics. |
+| `depthcue:researcher` | `deck_get`, plus web search and fetch        | Finds sources for claims and hands them back; it does not edit the deck.     |
+| `depthcue:notes`      | `deck_get`, `deck_apply`                     | Writes speaker notes and voice-over for named scenes.                        |
+
+The reviewer and the researcher never change the deck, so they can run beside anything. The diagrammer and the notes
+writer edit it, so the session runs one of them at a time. Two edits made at once still cannot overwrite each other:
+`deck_apply` refuses a change made against an old revision, and the helper reads the deck again and redoes it. Only
+the main session presents with `deck_present`. Ask for a helper by name ("have the reviewer check the deck"), or let
+the session decide; `/agents` in Claude Code lists them.
+
+`deck_render` without a `scene` checks every scene in one call and returns each scene's diagnostics without pictures,
+the way `depthcue render <deck>` does. The reviewer starts there.
+
 ## Related guides
 
 - [The editor](editor.md): the drawer, the storyboard and the rest of the editor.
