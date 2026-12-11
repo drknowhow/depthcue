@@ -109,6 +109,11 @@ session as it happens. Claude Code asks you to confirm the channel when it start
 helpers it can hand work to: a reviewer, a diagrammer, a researcher and a notes writer. `--print` shows the two
 commands and runs neither. See [comments and review](docs/comments-and-review.md#helpers).
 
+To make a Claude session that is already running the controller, run
+`depthcue control my-deck --attach "<session name>"`. Depthcue then starts a small relay session that sends the
+editor's events to the named session and runs the deck's tools when it asks. See
+[a session that is already running](docs/comments-and-review.md#a-session-that-is-already-running).
+
 ## What a deck is
 
 A folder: `deck.json` lists the scenes in order, and each scene is its own JSON file. This is a scene from the
