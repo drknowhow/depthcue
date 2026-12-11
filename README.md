@@ -48,7 +48,8 @@ depthcue --help
 This gives the `depthcue` command and the `depthcue-mcp` server. It needs Node 22.12 or later, and Chrome or Edge for
 `render`, PDF and PowerPoint export. Each [GitHub Release](https://github.com/drknowhow/depthcue/releases) also
 carries the same package as a `.tgz` that `npm install -g` accepts. `depthcue --version` prints the version, and
-`depthcue upgrade` checks npm for a newer one (`--yes` installs it).
+`depthcue upgrade` checks npm for a newer one (`--yes` installs it). Run from a checkout of this repository, `--version`
+prints the nearest release tag and the commits since it, such as `0.6.0+3.g5a72d51 (a checkout, not a release)`.
 
 ## Open a deck with a double-click
 

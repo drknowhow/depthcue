@@ -32,7 +32,7 @@ import {
   revertInFolder,
 } from "./review-api.ts";
 import { builtEditorDir, builtPlayerDir, startServer } from "./serve.ts";
-import { installedVersion, upgradeCommand } from "./upgrade.ts";
+import { upgradeCommand, versionLine } from "./upgrade.ts";
 import { buildVoice, pythonCommand, VoiceError, voiceDoctor } from "./voice.ts";
 
 export type { Io };
@@ -1060,7 +1060,7 @@ export interface RunOptions {
 export function run(argv: readonly string[], io: Io, options: RunOptions = {}): number | Promise<number> {
   const [command, ...rest] = argv;
   if (command === "--version" || command === "-v" || command === "version") {
-    io.out(installedVersion());
+    io.out(versionLine());
     return 0;
   }
   if (command === "--help" || command === "-h" || command === "help") {

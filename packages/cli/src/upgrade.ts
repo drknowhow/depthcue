@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { Io } from "./report.ts";
 
 const PACKAGE = "depthcue";
@@ -13,6 +14,31 @@ export function installedVersion(): string {
     version?: unknown;
   };
   return typeof manifest.version === "string" ? manifest.version : "0.0.0";
+}
+
+/** `git describe` for the folder this file is in, or undefined outside a git checkout or without git. */
+function describeCheckout(): string | undefined {
+  const result = spawnSync("git", ["describe", "--tags", "--match", "v*", "--long", "--dirty"], {
+    cwd: fileURLToPath(new URL(".", import.meta.url)),
+    encoding: "utf8",
+    timeout: 5000,
+    windowsHide: true,
+  });
+  return result.status === 0 ? result.stdout.trim() : undefined;
+}
+
+/**
+ * What `depthcue --version` prints. A release prints its version. A checkout's package files all say 0.0.0, so it
+ * prints the nearest release tag instead, with the number of commits since it and the commit, as in
+ * `0.6.0+3.g5a72d51 (a checkout, not a release)`.
+ */
+export function versionLine(version = installedVersion(), describe = describeCheckout): string {
+  if (version !== "0.0.0") return version;
+  const found = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)-(\d+)-(g[0-9a-f]+)(-dirty)?$/.exec(describe() ?? "");
+  if (!found) return "0.0.0 (a checkout with no release tag)";
+  const [, tag, ahead, commit, dirty] = found;
+  const base = ahead === "0" ? tag : `${tag}+${ahead}.${commit}`;
+  return `${base}${dirty ? " with local changes" : ""} (a checkout, not a release)`;
 }
 
 /** Negative when `a` is older than `b`, positive when newer, zero when the same. A pre-release is older than its release. */
