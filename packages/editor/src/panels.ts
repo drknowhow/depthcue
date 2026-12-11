@@ -585,6 +585,74 @@ export function clipPanel(host: PanelHost, sceneId: string, id: string): Panel {
   };
 }
 
+/**
+ * A drawing's alt text and whether it is only decoration. What is in it is changed on the slide, after Edit drawing
+ * (or a double-click) opens it.
+ */
+export function drawingPanel(
+  host: PanelHost,
+  sceneId: string,
+  id: string,
+  drawIn?: (id: string) => void,
+): Panel {
+  const drawing = () => {
+    const block = blockOf(host, sceneId, id);
+    return block?.type === "drawing" ? block : undefined;
+  };
+  const key = (name: string) => `drawing:${name}`;
+  const panel = form(
+    () => drawing() !== undefined,
+    () => {
+      const alt = textField(host.edits, {
+        key: key("alt"),
+        label: "Alt text",
+        hint: "What the drawing shows, for people who cannot see it. Its words are read out after it.",
+        read: () => drawing()?.alt ?? "",
+        commit: (value) => blockSet(sceneId, id, { alt: value }),
+      });
+      if (drawing()?.decorative) alt.querySelector("input")?.setAttribute("disabled", "");
+      return [
+        ...(drawIn
+          ? [
+              actionButton(
+                "Edit drawing",
+                () => {
+                  host.close();
+                  drawIn(id);
+                },
+                { "data-field": key("open"), title: "Work inside the drawing (or double-click it)" },
+              ),
+            ]
+          : []),
+        alt,
+        checkField(host.edits, {
+          key: "drawing",
+          label: "Decorative",
+          items: [{ id: "decorative", label: "No alt text needed" }],
+          read: () => (drawing()?.decorative ? ["decorative"] : []),
+          commit: (ids) =>
+            blockSet(
+              sceneId,
+              id,
+              ids.length > 0
+                ? { decorative: true }
+                : { decorative: null, alt: drawing()?.alt || "A drawing" },
+            ),
+        }),
+      ];
+    },
+  );
+  const title = "Drawing alt text";
+  return {
+    name: "edit",
+    label: "Edit",
+    title,
+    body: panel.body,
+    fill: panel.fill,
+    state: (scene) => altState(scene, id, title),
+  };
+}
+
 /** The blocks that are the evidence for the scene's claim. */
 export function evidencePanel(host: PanelHost, sceneId: string): Panel {
   const live = () => host.scene(sceneId);

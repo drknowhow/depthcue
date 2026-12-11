@@ -1216,6 +1216,202 @@ body {
   user-select: none;
 }
 
+/* With a tool that draws, a press anywhere on the drawing starts the new element. */
+.ed-frame [data-drawing-open]:not([data-draw-tool="select"]),
+.ed-frame [data-drawing-open]:not([data-draw-tool="select"]) .dc-el {
+  cursor: crosshair;
+}
+
+/* A handle on each point of the one chosen line. */
+.ed-draw-point {
+  position: absolute;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid var(--dc-action);
+  border-radius: 50%;
+  background: var(--dc-bg);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: move;
+}
+
+.ed-draw-point::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+/* The lines a move snapped to. */
+.ed-draw-guide {
+  position: absolute;
+  border-left: 1px solid var(--dc-evidence);
+  border-top: 1px solid var(--dc-evidence);
+}
+
+/* The bar under an open drawing: its tools, the commands for what is chosen, and the inspector. */
+.ed-draw-bar {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  gap: var(--dc-space-1);
+  max-width: min(46rem, 100%);
+  padding: var(--dc-space-1) var(--dc-space-2);
+  border: 1px solid var(--dc-line);
+  border-radius: var(--dc-radius-lg);
+  background: var(--dc-surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+  font-size: 0.8125rem;
+  pointer-events: auto;
+}
+
+.ed-draw-bar[hidden] {
+  display: none;
+}
+
+.ed-draw-tools,
+.ed-draw-actions,
+.ed-draw-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--dc-space-1);
+}
+
+.ed-draw-bar .ed-draw-tools button,
+.ed-draw-bar .ed-draw-actions button {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--dc-line);
+  border-radius: var(--dc-radius);
+  background: var(--dc-bg);
+  color: var(--dc-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ed-draw-tools button[aria-pressed="true"] {
+  border-color: var(--dc-action);
+  background: var(--dc-action);
+  color: var(--dc-bg);
+}
+
+.ed-draw-actions button[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ed-draw-inspector {
+  padding-top: var(--dc-space-1);
+  border-top: 1px solid var(--dc-line);
+}
+
+.ed-draw-field {
+  display: grid;
+  gap: 2px;
+}
+
+.ed-draw-field input[type="number"] {
+  width: 5rem;
+}
+
+.ed-draw-field input[type="text"],
+.ed-draw-field textarea {
+  width: 14rem;
+}
+
+.ed-draw-count {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--dc-muted);
+}
+
+.ed-draw-swatches {
+  display: flex;
+  gap: 3px;
+}
+
+/* A palette color by name; None is drawn crossed through. */
+.ed-draw-swatch {
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 1px solid var(--dc-line);
+  border-radius: 50%;
+  background: var(
+    --swatch,
+    linear-gradient(135deg, transparent 45%, var(--dc-muted) 45% 55%, transparent 55%)
+  );
+  cursor: pointer;
+}
+
+.ed-draw-swatch[aria-pressed="true"] {
+  outline: 2px solid var(--dc-action);
+  outline-offset: 1px;
+}
+
+/* The menu of a right-click on an open drawing, at the pointer. */
+.ed-draw-menu {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  min-width: 12rem;
+  padding: var(--dc-space-1);
+  border: 1px solid var(--dc-line);
+  border-radius: var(--dc-radius-lg);
+  background: var(--dc-surface);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 25%);
+  font-size: 0.875rem;
+  pointer-events: auto;
+}
+
+.ed-draw-menu button[role="menuitem"] {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--dc-space-2);
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: var(--dc-radius);
+  background: none;
+  color: var(--dc-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ed-draw-menu button:hover,
+.ed-draw-menu button:focus-visible {
+  background: color-mix(in srgb, var(--dc-action) 14%, transparent);
+}
+
+.ed-draw-menu kbd {
+  color: var(--dc-muted);
+  font: inherit;
+}
+
+.ed-draw-menu hr {
+  width: 100%;
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid var(--dc-line);
+}
+
+/* The words of an element, typed in place over it. */
+.ed-draw-text {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 2px solid var(--dc-action);
+  border-radius: var(--dc-radius);
+  background: var(--dc-bg);
+  color: var(--dc-text);
+  font: inherit;
+  text-align: center;
+  resize: none;
+  pointer-events: auto;
+}
+
 /* The block being dragged, and where a drop of it would land. */
 .ed-frame [data-dragging] {
   opacity: 0.45;

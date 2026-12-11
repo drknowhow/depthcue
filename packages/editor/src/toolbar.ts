@@ -38,6 +38,7 @@ import {
   citePanel,
   clipPanel,
   contentsPanel,
+  drawingPanel,
   evidencePanel,
   hasAltPrompt,
   imagePanel,
@@ -180,7 +181,7 @@ function resolve(scene: Scene, id: string): Target | undefined {
  */
 export function createToolbar(
   session: Session,
-  canvas: Pick<Canvas, "element" | "nodeOf" | "measure">,
+  canvas: Pick<Canvas, "element" | "nodeOf" | "measure" | "drawIn">,
   hooks: ToolbarHooks,
 ): Toolbar {
   const element = h("div", { class: "ed-toolbar", role: "toolbar", hidden: true });
@@ -564,6 +565,8 @@ export function createToolbar(
         }
         case "contents":
           return [contentsPanel(host, sceneId, block.id)];
+        case "drawing":
+          return [drawingPanel(host, sceneId, block.id, (id) => canvas.drawIn(id))];
         default:
           return [];
       }
@@ -651,8 +654,18 @@ export function createToolbar(
           return node;
         });
       }
+      const drawIn =
+        target.block.type === "drawing"
+          ? [
+              actionButton("Edit drawing", () => canvas.drawIn(id), {
+                "data-tb": "draw-in",
+                title: "Work inside the drawing: draw, choose and change its elements (or double-click it)",
+              }),
+            ]
+          : [];
       controls.push(
         label,
+        ...drawIn,
         ...(barTools ? [barTools.add, barTools.sort] : []),
         ...picTools,
         ...moves,

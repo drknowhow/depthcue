@@ -149,7 +149,7 @@
       "name": "editor drawing tools",
       "file": "packages/editor/dist/drawedit.js",
       "metric": "brotli",
-      "limitBytes": 8192
+      "limitBytes": 12288
     },
     {
       "name": "editor picture tools",
