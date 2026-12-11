@@ -137,6 +137,23 @@ export type Item =
       grid: string;
       cite?: TextPlace;
     }
+  /**
+   * A drawing block: where its view lands on the slide (the corner of the view, and pixels per unit of it, since the page
+   * scales it into the block without stretching), and how the page draws its colors and its text.
+   */
+  | {
+      kind: "drawing";
+      id: string;
+      origin: { x: number; y: number };
+      scale: number;
+      /** Each palette color by its role, as the page draws it over what lies behind the drawing. */
+      colors: Record<string, string>;
+      /** How a drawing's text is set at a scale of one, in its middle size. */
+      ink: Ink;
+      /** Elements a build step holds back on this slide. */
+      hidden?: string[];
+      cite?: TextPlace;
+    }
   | {
       kind: "bars";
       id: string;
@@ -901,6 +918,54 @@ export async function measureSlide(): Promise<SlideMeasure> {
             label: inkOf(label ?? table),
             value: inkOf(value ?? table),
             explorer: block.querySelector(".dc-chart-tools") !== null,
+          },
+          block,
+        ),
+      );
+      return;
+    }
+    if (block.matches(".dc-drawing")) {
+      const svg = block.querySelector<SVGSVGElement>("svg.dc-draw");
+      if (!svg || !visible(svg)) return;
+      const rect = svg.getBoundingClientRect();
+      const viewBox = svg.viewBox.baseVal;
+      const width = viewBox && viewBox.width > 0 ? viewBox.width : 1600;
+      const height = viewBox && viewBox.height > 0 ? viewBox.height : 900;
+      // The picture is fitted in the SVG's box and centered in it (`xMidYMid meet`).
+      const scale = Math.min(rect.width / width, rect.height / height);
+      const box = boxOf(rect);
+      const under = backdrop(block);
+      const colors: Record<string, string> = {};
+      for (const role of ["bg", "surface", "line", "text", "muted", "action", "evidence"]) {
+        const probe = document.createElement("span");
+        probe.style.cssText = `position:absolute;visibility:hidden;color:var(--dc-${role})`;
+        block.append(probe);
+        colors[role] = hex(over(parse(getComputedStyle(probe).color), under));
+        probe.remove();
+      }
+      const sample = document.createElement("div");
+      sample.className = "dc-draw-text";
+      sample.textContent = "x";
+      sample.style.cssText = "position:absolute;visibility:hidden;width:auto;height:auto;--fs:28";
+      block.append(sample);
+      const ink = inkOf(sample);
+      sample.remove();
+      const hidden = [...svg.querySelectorAll<SVGGElement>('[data-el][data-revealed="false"]')]
+        .map((g) => g.dataset.el ?? "")
+        .filter((element) => element !== "");
+      items.push(
+        withCite(
+          {
+            kind: "drawing",
+            id,
+            origin: {
+              x: round(box.x + (rect.width - width * scale) / 2),
+              y: round(box.y + (rect.height - height * scale) / 2),
+            },
+            scale: Math.round(scale * 1e5) / 1e5,
+            colors,
+            ink,
+            ...(hidden.length > 0 ? { hidden } : {}),
           },
           block,
         ),

@@ -156,6 +156,7 @@ export {
   boxOfAll,
   checkDrawings,
   connectorEnds,
+  DRAWING_TEXT,
   drawingTexts,
   elementIdsOf,
   facingSide,

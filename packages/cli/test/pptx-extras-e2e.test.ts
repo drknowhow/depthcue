@@ -1176,3 +1176,88 @@ describe("the export call on the live server", () => {
     }
   }, 60_000);
 });
+
+describe("a drawing", () => {
+  it("is native shapes placed where the page drew them, with its words, its alt text and its steps", async () => {
+    const deck = copyDeck("demo-0-3");
+    keepScenes(deck, ["opening", "diagram"]);
+    writeJson(join(deck, "scenes", "diagram.json"), {
+      schemaVersion: "0.8",
+      id: "diagram",
+      title: "A diagram",
+      layout: "title",
+      blocks: [
+        {
+          id: "ship-drawing",
+          type: "drawing",
+          alt: "Plan leads to ship.",
+          // Two thirds of the slide's width, so the 1600 by 900 view is 853 pixels wide and starts at 64 by 72.
+          frame: { x: 5, y: 10, w: 66.6667, h: 66.6667 },
+          elements: [
+            { id: "plan-box", kind: "shape", shape: "round", x: 100, y: 300, w: 400, h: 200, label: "Plan" },
+            {
+              id: "ship-box",
+              kind: "shape",
+              shape: "ellipse",
+              x: 1100,
+              y: 300,
+              w: 400,
+              h: 200,
+              label: "Ship",
+            },
+            {
+              id: "plan-to-ship",
+              kind: "connector",
+              from: { id: "plan-box" },
+              to: { id: "ship-box" },
+              end: "arrow",
+            },
+            {
+              id: "ship-note",
+              kind: "text",
+              x: 100,
+              y: 600,
+              w: 800,
+              h: 120,
+              text: "Every Friday",
+              tone: "action",
+            },
+          ],
+        },
+      ],
+      steps: [{ id: "diagram-s1", reveal: ["plan-to-ship"] }],
+    });
+    const out = join(root, "drawing.pptx");
+    const summary = await exported(deck, out);
+    const pptx = await unzip(out);
+    const slide = await pptx.text("ppt/slides/slide2.xml");
+    expect(slide).not.toContain("<p:pic>");
+    expect(shapeOf(slide, "ship-drawing")).toContain('descr="Plan leads to ship."');
+    const plan = shapeOf(slide, "ship-drawing plan-box") ?? "";
+    expect(plan).toContain('prst="roundRect"');
+    expect(plan).toContain("<a:t>Plan</a:t>");
+    expect(shapeOf(slide, "ship-drawing ship-box")).toContain('prst="ellipse"');
+    expect(shapeOf(slide, "ship-drawing plan-to-ship")).toContain('<a:tailEnd type="triangle"/>');
+    expect(shapeOf(slide, "ship-drawing ship-note")).toContain("<a:t>Every Friday</a:t>");
+    // The plan box is where the page drew it: the view's corner plus its own place, scaled, in EMU (9525 a pixel).
+    const scale = (1280 * 0.666667) / 1600;
+    const offset = /<a:off x="(\d+)" y="(\d+)"\/>/.exec(plan);
+    expect(Number(offset?.[1]) / 9525).toBeCloseTo(64 + 100 * scale, -0.5);
+    expect(Number(offset?.[2]) / 9525).toBeCloseTo(72 + 300 * scale, -0.5);
+    const report = summary.slides.find((entry) => entry.scene === "diagram")?.left ?? [];
+    expect(report).not.toContain(`"ship-drawing" is not on the slide: the player did not draw it.`);
+    expect(report).toContain(
+      `"ship-drawing": its connectors are lines here, and do not follow their shapes when they move.`,
+    );
+    // With a slide per step, the connector comes with its step, as the player brings it.
+    const steps = await unzip(
+      await (async () => {
+        const file = join(root, "drawing-steps.pptx");
+        await exported(deck, file, "--steps");
+        return file;
+      })(),
+    );
+    expect(shapeOf(await steps.text("ppt/slides/slide2.xml"), "ship-drawing plan-to-ship")).toBeUndefined();
+    expect(shapeOf(await steps.text("ppt/slides/slide3.xml"), "ship-drawing plan-to-ship")).toBeDefined();
+  }, 180_000);
+});
