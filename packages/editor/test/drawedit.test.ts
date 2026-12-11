@@ -356,3 +356,269 @@ describe("a drawing on the slide", () => {
     expect(element(id)?.rotate).toBe(90);
   });
 });
+
+// ---- The drawing bar: tools, the inspector and the commands --------------------------------------------------
+
+const svg = () => figure().querySelector("svg.dc-draw") as Element;
+const bar = () => host.querySelector(".ed-draw-bar") as HTMLElement;
+const tool = (name: string) => (bar().querySelector(`[data-draw-tool='${name}']`) as HTMLElement).click();
+const command = (name: string) =>
+  (bar().querySelector(`[data-draw-cmd='${name}']`) as HTMLButtonElement).click();
+const drag = (node: Element, points: Array<[number, number]>, init: MouseEventInit = {}) => {
+  const [first, ...rest] = points;
+  down(node, at(...(first as [number, number])), init);
+  for (const point of rest) move(at(...point), init);
+  up(at(...(rest[rest.length - 1] ?? (first as [number, number]))));
+};
+const pick = (id: string) => {
+  down(elementNode(id), at(...centerOf(id)));
+  up(at(...centerOf(id)));
+};
+const centerOf = (id: string): [number, number] => {
+  const e = element(id) as { x: number; y: number; w: number; h: number };
+  return [e.x + e.w / 2, e.y + e.h / 2];
+};
+const added = (before: number) => drawing()?.elements.slice(before) ?? [];
+
+describe("the drawing bar", () => {
+  it("shows under an open drawing, and goes when it closes", () => {
+    insert();
+    expect(bar().hidden).toBe(false);
+    expect(bar().querySelector("[data-draw-tool='select']")?.getAttribute("aria-pressed")).toBe("true");
+    key("Escape");
+    expect(bar().hidden).toBe(true);
+  });
+
+  it("draws a box by dragging with the Box tool, as one undo step, then goes back to Select", () => {
+    insert();
+    tool("rect");
+    expect(figure().dataset.drawTool).toBe("rect");
+    drag(svg(), [
+      [100, 100],
+      [200, 160],
+      [300, 250],
+    ]);
+    const [made] = added(1);
+    expect(made).toMatchObject({ kind: "shape", x: 100, y: 100, w: 200, h: 150 });
+    expect(chosenBoxes()).toEqual([made?.id]);
+    expect(figure().dataset.drawTool).toBe("select");
+    store.session.undo();
+    expect(drawing()?.elements).toHaveLength(1);
+  });
+
+  it("draws an ellipse of a set size with a click, and picks tools by their keys", () => {
+    insert();
+    key("o");
+    down(svg(), at(300, 300));
+    up(at(300, 300));
+    expect(added(1)[0]).toMatchObject({ kind: "shape", shape: "ellipse", w: 240, h: 140 });
+  });
+
+  it("types the words of a new text in place", () => {
+    insert();
+    tool("text");
+    down(svg(), at(200, 700));
+    up(at(200, 700));
+    const field = host.querySelector(".ed-draw-text") as HTMLTextAreaElement;
+    expect(field).toBeTruthy();
+    field.value = "Hello";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+    expect(added(1)[0]).toMatchObject({ kind: "text", text: "Hello" });
+    expect(host.querySelector(".ed-draw-text")).toBeNull();
+  });
+
+  it("types a label in place on a double-click; Escape leaves it as it was", () => {
+    const id = insert();
+    elementNode(id).dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+    let field = host.querySelector(".ed-draw-text") as HTMLTextAreaElement;
+    field.value = "Start";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(element(id)).toMatchObject({ label: "Start" });
+    elementNode(id).dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+    field = host.querySelector(".ed-draw-text") as HTMLTextAreaElement;
+    field.value = "Gone";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(element(id)).toMatchObject({ label: "Start" });
+    // The drawing is still open.
+    expect(figure().hasAttribute("data-drawing-open")).toBe(true);
+  });
+
+  it("connects two shapes with the Connector tool, and the connector follows a moved end", () => {
+    const id = insert();
+    const two = second();
+    tool("connector");
+    drag(svg(), [
+      [150, 125],
+      [500, 300],
+      [800, 450],
+    ]);
+    const [link] = added(2);
+    expect(link).toMatchObject({ kind: "connector", from: { id: two }, to: { id }, end: "arrow" });
+    store.session.apply([
+      { op: "element.set", scene: SCENE, block: drawing()?.id as string, id: two, set: { x: 200, y: 600 } },
+    ]);
+    expect(element(link?.id as string)).toMatchObject({ from: { id: two }, to: { id } });
+  });
+
+  it("draws no connector that ends on nothing", () => {
+    insert();
+    second();
+    tool("connector");
+    drag(svg(), [
+      [150, 125],
+      [1400, 800],
+    ]);
+    expect(drawing()?.elements).toHaveLength(2);
+  });
+
+  it("draws a pen stroke as a path", () => {
+    insert();
+    tool("pen");
+    drag(svg(), [
+      [100, 700],
+      [140, 720],
+      [180, 760],
+      [260, 740],
+      [300, 700],
+    ]);
+    const [stroke] = added(1);
+    expect(stroke?.kind).toBe("path");
+    expect((stroke as { d: string }).d).toMatch(/^M [\d.]+ [\d.]+ C /);
+  });
+
+  it("moves a line's point by its handle", () => {
+    insert();
+    tool("line");
+    drag(svg(), [
+      [100, 800],
+      [500, 800],
+    ]);
+    const [line] = added(1);
+    const handle = host.querySelector("[data-el-point='1']") as HTMLElement;
+    expect(handle).toBeTruthy();
+    drag(handle, [
+      [500, 800],
+      [600, 700],
+    ]);
+    expect(element(line?.id as string)).toMatchObject({
+      points: [
+        [100, 800],
+        [600, 700],
+      ],
+    });
+  });
+
+  it("snaps a moved box to another's edge, with a guide while it moves", () => {
+    const id = insert();
+    const two = second();
+    pick(two);
+    // method-two's left edge, at 100, is brought to 597: three short of the box's, at 600.
+    down(elementNode(two), at(150, 125));
+    move(at(647, 125));
+    expect(host.querySelectorAll(".ed-draw-guide[data-axis='x']").length).toBeGreaterThan(0);
+    up(at(647, 125));
+    expect(element(two)).toMatchObject({ x: 600 });
+    expect(element(id)).toMatchObject({ x: 600 });
+    expect(host.querySelectorAll(".ed-draw-guide")).toHaveLength(0);
+  });
+
+  it("colors what is chosen from the palette, and sets its line width", () => {
+    const id = insert();
+    pick(id);
+    (bar().querySelector("[data-field='el:fill'] [data-swatch='action']") as HTMLElement).click();
+    expect(element(id)?.fill).toBe("action");
+    const width = bar().querySelector("[data-field='el:width']") as HTMLInputElement;
+    width.focus();
+    width.value = "6";
+    width.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(element(id)?.width).toBe(6);
+    // The field keeps the keyboard while the deck changes under it.
+    expect(document.activeElement).toBe(width);
+  });
+
+  it("groups what is chosen, chooses the group by one member, and ungroups it", () => {
+    const id = insert();
+    const two = second();
+    key("a", { ctrlKey: true });
+    key("g", { ctrlKey: true });
+    expect(element(id)?.group).toBeDefined();
+    expect(element(two)?.group).toBe(element(id)?.group);
+    key("Escape");
+    pick(two);
+    expect(chosenBoxes()).toEqual([id, two]);
+    key("g", { ctrlKey: true, shiftKey: true });
+    expect(element(id)?.group).toBeUndefined();
+  });
+
+  it("copies and pastes what is chosen, a little down and to the right each time", () => {
+    const id = insert();
+    pick(id);
+    key("c", { ctrlKey: true });
+    key("v", { ctrlKey: true });
+    key("v", { ctrlKey: true });
+    const copies = added(1);
+    expect(copies.map((copy) => [(copy as { x: number }).x, (copy as { y: number }).y])).toEqual([
+      [620, 350],
+      [640, 370],
+    ]);
+    expect(chosenBoxes()).toEqual([copies[1]?.id]);
+  });
+
+  it("cuts, which takes away what is chosen until it is pasted", () => {
+    const id = insert();
+    pick(id);
+    key("x", { ctrlKey: true });
+    expect(drawing()?.elements).toHaveLength(0);
+    key("v", { ctrlKey: true });
+    expect(drawing()?.elements).toHaveLength(1);
+  });
+
+  it("locks an element, which a drag then leaves where it is", () => {
+    const id = insert();
+    pick(id);
+    command("lock");
+    expect(element(id)?.locked).toBe(true);
+    drag(elementNode(id), [
+      [700, 400],
+      [800, 500],
+    ]);
+    expect(element(id)).toMatchObject({ x: 600, y: 330 });
+    expect(bar().querySelector("[data-draw-cmd='unlock']")).toBeTruthy();
+  });
+
+  it("brings forward and sends back in the drawing, not the slide's layers", () => {
+    const id = insert();
+    const two = second();
+    pick(id);
+    key("]", { ctrlKey: true, code: "BracketRight" } as KeyboardEventInit);
+    expect(drawing()?.elements.map((e) => e.id)).toEqual([two, id]);
+    key("[", { ctrlKey: true, code: "BracketLeft" } as KeyboardEventInit);
+    expect(drawing()?.elements.map((e) => e.id)).toEqual([id, two]);
+  });
+
+  it("shows a menu on a right-click, whose Delete removes the element", () => {
+    const id = insert();
+    elementNode(id).dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 700, clientY: 400 }),
+    );
+    const menu = host.querySelector(".ed-draw-menu") as HTMLElement;
+    expect(menu).toBeTruthy();
+    (menu.querySelector("[data-draw-cmd='delete']") as HTMLElement).click();
+    expect(drawing()?.elements).toHaveLength(0);
+    expect(host.querySelector(".ed-draw-menu")).toBeNull();
+  });
+
+  it("keeps the drawing open while the bar is used", () => {
+    insert();
+    bar().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+    expect(figure().hasAttribute("data-drawing-open")).toBe(true);
+  });
+
+  it("opens from the drawing's toolbar", () => {
+    insert();
+    key("Escape");
+    key("Escape");
+    (host.querySelector(".ed-toolbar [data-tb='draw-in']") as HTMLElement).click();
+    expect(figure().hasAttribute("data-drawing-open")).toBe(true);
+  });
+});

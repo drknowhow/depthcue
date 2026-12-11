@@ -71,8 +71,29 @@ let store: EditorStore;
 let editor: Editor;
 // A scene with a claim, steps, sources, a chart and one block of each other kind, so every control has something to edit.
 const SCENE = "demand";
-const blocks = { text: "", image: "", clip: "", table: "", chart: "", contents: "" };
+const blocks = { text: "", image: "", clip: "", table: "", chart: "", contents: "", drawing: "" };
 // A table with a column of words and a column of numbers with a unit, so each kind of column has its controls.
+// A drawing with one element of each kind, joined by a connector, so each kind has its controls.
+const DRAWING: Block = {
+  id: "drawing-demand",
+  type: "drawing",
+  alt: "How demand moves",
+  frame: { x: 10, y: 20, w: 80, h: 70 },
+  elements: [
+    { id: "el-shape", kind: "shape", shape: "round", x: 100, y: 100, w: 300, h: 160, label: "Demand" },
+    { id: "el-text", kind: "text", x: 600, y: 100, w: 300, h: 100, text: "Supply" },
+    {
+      id: "el-line",
+      kind: "line",
+      points: [
+        [100, 500],
+        [500, 500],
+      ],
+    },
+    { id: "el-link", kind: "connector", from: { id: "el-shape" }, to: { id: "el-text" } },
+    { id: "el-path", kind: "path", d: "M 100 700 C 200 650 300 750 400 700" },
+  ],
+} as Block;
 const TABLE: Block = {
   id: "table-demand",
   type: "table",
@@ -109,19 +130,20 @@ beforeEach(async () => {
     TABLE,
     newBlock(scene, "chart"),
     newBlock(scene, "contents"),
+    DRAWING,
   ];
   const result = store.session.apply([
     { op: "link.add" as const, link: { id: "docs", title: "The docs", target: "https://example.com" } },
     ...added.map((block) => ({ op: "block.add" as const, scene: SCENE, block })),
   ]);
   if (!result.ok) throw new Error("the extra blocks should be accepted");
-  [blocks.text, blocks.image, blocks.clip, blocks.table, blocks.chart, blocks.contents] = added.map(
-    (block) => block.id,
-  ) as [string, string, string, string, string, string];
+  [blocks.text, blocks.image, blocks.clip, blocks.table, blocks.chart, blocks.contents, blocks.drawing] =
+    added.map((block) => block.id) as [string, string, string, string, string, string, string];
   host = document.createElement("div");
   document.body.replaceChildren(host);
   // The picture tools are a part of their own, which a session that used them has fetched.
   await PARTS.picture.load();
+  await PARTS.drawing.load();
   editor = mountEditor(host, store);
   editor.select(SCENE);
   await vi.waitFor(() => expect(store.comments.state.ready).toBe(true));
@@ -201,6 +223,7 @@ const FRAMED: Record<string, { id: () => string; kind: "text" | "other" }> = {
   clip: { id: () => blocks.clip, kind: "other" },
   table: { id: () => blocks.table, kind: "other" },
   contents: { id: () => blocks.contents, kind: "other" },
+  drawing: { id: () => blocks.drawing, kind: "other" },
 };
 const FRAMES = Object.fromEntries(
   Object.entries(FRAMED).flatMap(([type, { id, kind }]): [string, Entry][] => [
@@ -230,6 +253,177 @@ const FRAMES = Object.fromEntries(
     ],
   ]),
 );
+
+/** Opens the drawing on the slide, chooses one of its elements, and finds a control of the drawing bar. */
+const inDrawing = (element: string | undefined, selector: string) => {
+  const figure = find(host, `.ed-frame .dc-drawing[data-id='${blocks.drawing}']`) as HTMLElement;
+  figure.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+  if (element !== undefined) {
+    const node = find(figure, `[data-el='${element}']`) as Element;
+    node.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+  }
+  return find(host, `.ed-draw-bar ${selector}`);
+};
+const ELEMENT_OF = {
+  shape: "el-shape",
+  text: "el-text",
+  line: "el-line",
+  connector: "el-link",
+  path: "el-path",
+};
+type ElementKind = keyof typeof ELEMENT_OF;
+const NEVER_ELEMENT_KIND =
+  "The kind of an element is fixed when it is drawn; a new element of another kind replaces it.";
+const NEVER_ELEMENT_FILL =
+  "A line has no inside to fill; the field is kept for drawings an agent or an import wrote.";
+const NEVER_CONNECTOR_TURN =
+  "A connector runs between its ends, so it is never turned; turning or moving its ends moves it.";
+/** The controls every element has, by kind, and those of each kind of its own. */
+const ELEMENT_WAYS: Record<string, Entry> = Object.fromEntries(
+  (Object.keys(ELEMENT_OF) as ElementKind[]).flatMap((kind): Array<[string, Entry]> => {
+    const path = (name: string) => `scene.blocks<drawing>.elements<${kind}>.${name}`;
+    const control = (where: string, selector: string): Entry => ({
+      where: `Open the drawing (double-click it), choose the ${kind}: ${where}`,
+      reach: () => inDrawing(ELEMENT_OF[kind], selector),
+    });
+    const lined = kind === "line" || kind === "connector";
+    return [
+      [path("id"), { never: NEVER_ID }],
+      [path("kind"), { never: NEVER_ELEMENT_KIND }],
+      [
+        path("rotate"),
+        kind === "connector"
+          ? { never: NEVER_CONNECTOR_TURN }
+          : control("Turn, or the knob above a box", "[data-field='el:rotate']"),
+      ],
+      [path("opacity"), control("Opacity", "[data-field='el:opacity']")],
+      [path("group"), control("Group (Ctrl+G) with another chosen", "[data-draw-cmd='group']")],
+      [path("locked"), control("Lock (Ctrl+Shift+L)", "[data-draw-cmd='lock']")],
+      [
+        path("fill"),
+        lined ? { never: NEVER_ELEMENT_FILL } : control("Fill swatches", "[data-field='el:fill']"),
+      ],
+      [path("stroke"), control("Line color swatches", "[data-field='el:stroke']")],
+      [path("width"), control("Line width", "[data-field='el:width']")],
+      [path("dash"), control("Dash", "[data-field='el:dash']")],
+    ];
+  }),
+);
+const elementWay = (kind: ElementKind, where: string, selector: string): Entry => ({
+  where: `Open the drawing, choose the ${kind}: ${where}`,
+  reach: () => inDrawing(ELEMENT_OF[kind], selector),
+});
+const toolWay = (where: string, tool: string): Entry => ({
+  where: `Open the drawing: ${where}`,
+  reach: () => inDrawing(undefined, `[data-draw-tool='${tool}']`),
+});
+const DRAWING_WAYS: Record<string, Entry> = {
+  ...ELEMENT_WAYS,
+  "scene.blocks<drawing>.id": { never: NEVER_ID },
+  "scene.blocks<drawing>.type": { never: NEVER_KIND },
+  "scene.blocks<drawing>.elements": toolWay(
+    "the tools of the drawing bar add elements; Delete, Cut, Paste and the order commands remove and order them",
+    "rect",
+  ),
+  "scene.blocks<drawing>.view": {
+    never:
+      "The drawing's own units, set when it is made or imported. Every element is placed in them, so changing them would move them all; resizing the block scales the drawing instead.",
+  },
+  "scene.blocks<drawing>.view.w": { never: "Part of the drawing's units; see view." },
+  "scene.blocks<drawing>.view.h": { never: "Part of the drawing's units; see view." },
+  "scene.blocks<drawing>.alt": {
+    where: "Drawing toolbar, Edit chip, Alt text",
+    reach: () => {
+      choose(blocks.drawing, "other");
+      return field(openChip("edit") as HTMLElement, "drawing:alt");
+    },
+  },
+  "scene.blocks<drawing>.decorative": {
+    where: "Drawing toolbar, Edit chip, Decorative",
+    reach: () => {
+      choose(blocks.drawing, "other");
+      return field(openChip("edit") as HTMLElement, "drawing:decorative");
+    },
+  },
+  "scene.blocks<drawing>.sourceIds": {
+    where: "Drawing toolbar, Cite chip",
+    reach: () => cited("other", blocks.drawing),
+  },
+  "scene.blocks<drawing>.link": {
+    where: "Drawing toolbar, Link chip",
+    reach: () => linked("other", blocks.drawing),
+  },
+  "scene.blocks<drawing>.elements<shape>.shape": elementWay("shape", "Shape", "[data-field='el:shape']"),
+  "scene.blocks<drawing>.elements<shape>.label": elementWay(
+    "shape",
+    "Label, or a double-click on it to type in place",
+    "[data-field='el:label']",
+  ),
+  "scene.blocks<drawing>.elements<shape>.tone": elementWay("shape", "Text color", "[data-field='el:tone']"),
+  "scene.blocks<drawing>.elements<shape>.size": elementWay("shape", "Text size", "[data-field='el:size']"),
+  "scene.blocks<drawing>.elements<text>.text": elementWay(
+    "text",
+    "Text, or a double-click on it to type in place",
+    "[data-field='el:text']",
+  ),
+  "scene.blocks<drawing>.elements<text>.tone": elementWay("text", "Text color", "[data-field='el:tone']"),
+  "scene.blocks<drawing>.elements<text>.size": elementWay("text", "Text size", "[data-field='el:size']"),
+  "scene.blocks<drawing>.elements<text>.align": elementWay("text", "Align", "[data-field='el:align']"),
+  ...Object.fromEntries(
+    (["shape", "text"] as const).flatMap((kind) =>
+      (["x", "y", "w", "h"] as const).map((name): [string, Entry] => [
+        `scene.blocks<drawing>.elements<${kind}>.${name}`,
+        elementWay(
+          kind,
+          "Left, Top, Width and Height; a drag, the corner handles and the arrow keys",
+          `[data-field='el:${name}']`,
+        ),
+      ]),
+    ),
+  ),
+  "scene.blocks<drawing>.elements<line>.points": toolWay(
+    "the Line and Arrow tools draw one; the handle on each point of a chosen line moves it",
+    "line",
+  ),
+  "scene.blocks<drawing>.elements<path>.d": toolWay("the Pen tool draws a stroke", "pen"),
+  ...Object.fromEntries(
+    (["line", "connector"] as const).flatMap((kind) =>
+      [
+        ["route", "Route"],
+        ["start", "Start"],
+        ["end", "End"],
+        ["label", "Label, or a double-click on it to type in place"],
+      ].map(([name, where]): [string, Entry] => [
+        `scene.blocks<drawing>.elements<${kind}>.${name}`,
+        elementWay(kind, where as string, `[data-field='el:${name}']`),
+      ]),
+    ),
+  ),
+  "scene.blocks<drawing>.elements<connector>.from": toolWay(
+    "the Connector tool draws one from a shape to another",
+    "connector",
+  ),
+  "scene.blocks<drawing>.elements<connector>.to": toolWay(
+    "the Connector tool draws one from a shape to another",
+    "connector",
+  ),
+  "scene.blocks<drawing>.elements<connector>.from.id": elementWay(
+    "connector",
+    "From",
+    "[data-field='el:from']",
+  ),
+  "scene.blocks<drawing>.elements<connector>.to.id": elementWay("connector", "To", "[data-field='el:to']"),
+  "scene.blocks<drawing>.elements<connector>.from.side": elementWay(
+    "connector",
+    "Leaves from",
+    "[data-field='el:from-side']",
+  ),
+  "scene.blocks<drawing>.elements<connector>.to.side": elementWay(
+    "connector",
+    "Meets at",
+    "[data-field='el:to-side']",
+  ),
+};
 
 const NEVER_AUTHOR =
   "The editor always writes as you, and the agent writes under its own name through deck_comment.";
@@ -407,6 +601,7 @@ const COMMENT_WAYS: Record<string, Entry> = {
 
 const WAYS: Record<string, Entry> = {
   ...FRAMES,
+  ...DRAWING_WAYS,
   ...COMMENT_WAYS,
   "deck.$schema": { never: NEVER_FORMAT },
   "deck.schemaVersion": { never: NEVER_FORMAT },
@@ -916,14 +1111,12 @@ const WAYS: Record<string, Entry> = {
  */
 const PENDING: ReadonlyArray<[prefix: string, step: string]> = [
   ["scene.template", "BRANDS_AND_PPTX step 7, the template picker and Change template"],
-  ...["text", "image", "bar-chart", "clip", "table", "chart", "contents"].flatMap(
+  ...["text", "image", "bar-chart", "clip", "table", "chart", "contents", "drawing"].flatMap(
     (type): Array<[string, string]> => [
       [`scene.blocks<${type}>.slot`, "BRANDS_AND_PPTX step 7, Change template"],
       [`scene.blocks<${type}>.style`, "BRANDS_AND_PPTX step 7, the Style menu"],
     ],
   ),
-  // Schema 0.8: the drawing block is added and moved by step 4, and its elements' fields get controls in step 5.
-  ["scene.blocks<drawing>", "Drawings step 5, the drawing tools and the element inspector"],
 ];
 const pending = (path: string) =>
   PENDING.some(
