@@ -28,6 +28,7 @@ const docsOut = join(site, "src/content/docs");
 const PAGES = {
   "docs/clips.md": "guides/clips",
   "docs/comments-and-review.md": "guides/comments-and-review",
+  "docs/drawings.md": "guides/drawings",
   "docs/editor.md": "guides/editor",
   "docs/export.md": "guides/export",
   "docs/lease.md": "guides/lease",

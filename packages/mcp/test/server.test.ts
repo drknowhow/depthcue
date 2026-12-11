@@ -669,6 +669,16 @@ describe("deck_render", () => {
     expect(reply.json.blocks.length).toBeGreaterThan(0);
   }, 60_000);
 
+  it("checks every scene in one call when no scene is named", async ({ skip }) => {
+    if (!hasBrowser) return skip();
+    const reply = await call("deck_render", {});
+    expect(reply.isError, reply.text).toBe(false);
+    expect(reply.images).toHaveLength(0);
+    expect(reply.json.ok).toBe(true);
+    expect(reply.json.scenes.map((s: { scene: string }) => s.scene)).toEqual(["opening", "demand", "method"]);
+    for (const scene of reply.json.scenes) expect(scene.diagnostics).toEqual([]);
+  }, 120_000);
+
   it("reports a scene that does not fit, with paths and the repair order", async ({ skip }) => {
     if (!hasBrowser) return skip();
     const body = (n: number) => ({

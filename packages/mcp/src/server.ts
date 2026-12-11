@@ -63,7 +63,7 @@ const getArgs = z.strictObject({
 });
 
 const renderArgs = z.strictObject({
-  scene: z.string().describe("Scene id."),
+  scene: z.string().optional().describe("Scene id. Leave out to check every scene, without pictures."),
   step: z
     .number()
     .int()
@@ -653,6 +653,7 @@ export function createDepthcueServer(folder: string, version = "0.0.0"): Depthcu
     const parsed = renderArgs.safeParse(raw ?? {});
     if (!parsed.success) return failure(complaint(parsed.error));
     const { scene, step, width, height, screenshot, detail: level } = parsed.data;
+    if (scene === undefined) return renderAll(width, height);
     const result = await renderOnce((r) =>
       r.render(scene, {
         screenshot,
@@ -687,6 +688,34 @@ export function createDepthcueServer(folder: string, version = "0.0.0"): Depthcu
       content.push({ type: "image", data: result.png.toString("base64"), mimeType: "image/png" });
     content.push({ type: "text", text: compact(body) });
     return { content };
+  }
+
+  /** Every scene at its fullest step, diagnostics only, in deck order: one call to check a whole deck. */
+  async function renderAll(width?: number, height?: number): Promise<CallToolResult> {
+    const opened = openDeck(folder);
+    if (!opened.ok) {
+      return failure(
+        `The deck has errors, so it cannot be rendered. Fix these first: ${compact(opened.diagnostics.filter((d) => d.severity === "error").map(plain))}`,
+      );
+    }
+    const scenes = [];
+    for (const id of opened.doc.deck.scenes) {
+      const result = await renderOnce((r) =>
+        r.render(id, {
+          screenshot: false,
+          ...(width === undefined ? {} : { width }),
+          ...(height === undefined ? {} : { height }),
+        }),
+      );
+      const errors = result.diagnostics.filter((d) => d.severity === "error");
+      const warnings = result.diagnostics.filter((d) => d.severity === "warning");
+      scenes.push({
+        scene: id,
+        diagnostics: errors.map(plain),
+        ...(warnings.length > 0 ? { warnings: warnings.map(plain) } : {}),
+      });
+    }
+    return text({ ok: scenes.every((s) => s.diagnostics.length === 0), scenes });
   }
 
   /**

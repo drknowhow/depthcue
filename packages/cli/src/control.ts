@@ -20,6 +20,12 @@ const SERVER = "depthcue";
  */
 const mcpMain = () => fileURLToPath(new URL("../../mcp/dist/main.js", import.meta.url));
 
+/**
+ * The Claude Code plugin with the deck helpers (`agent/agents/*.md`): a reviewer, a diagrammer, a researcher and a
+ * notes writer the session can hand work to. It sits beside `dist` in a checkout and in an install.
+ */
+export const pluginDir = () => fileURLToPath(new URL("../agent", import.meta.url));
+
 export interface ControlOptions {
   folder: string;
   port: number;
@@ -34,11 +40,13 @@ export interface ControlOptions {
 /** The command to start Claude Code. DEPTHCUE_CLAUDE names another program, such as a wrapper script. */
 export const claudeCommand = (): readonly string[] => [process.env.DEPTHCUE_CLAUDE || "claude"];
 
-/** Claude Code's arguments for a session that has the deck's server and listens to its channel. */
+/** Claude Code's arguments for a session that has the deck's server, its helpers, and listens to its channel. */
 export function claudeArgs(config: string, settings: ControllerSettings = {}): string[] {
   return [
     "--mcp-config",
     config,
+    "--plugin-dir",
+    pluginDir(),
     "--dangerously-load-development-channels",
     `server:${SERVER}`,
     ...(settings.model ? ["--model", settings.model] : []),

@@ -49,6 +49,16 @@ describe("depthcue control", () => {
     const session = lines[1] ?? "";
     expect(session).toContain("--dangerously-load-development-channels server:depthcue");
     expect(session).toContain("--mcp-config");
+    expect(session).toContain("--plugin-dir");
+  });
+
+  it("loads the deck helpers as a Claude Code plugin", async () => {
+    const { deck, claude } = setup();
+    const { io, lines } = capture();
+    await run(["control", deck, "--print"], io, { claude });
+    const dir = /--plugin-dir (\S+|"[^"]+")/.exec(lines[1] ?? "")?.[1]?.replaceAll('"', "") ?? "";
+    expect(existsSync(join(dir, ".claude-plugin", "plugin.json"))).toBe(true);
+    expect(existsSync(join(dir, "agents", "reviewer.md"))).toBe(true);
   });
 
   it("writes a configuration that starts the deck's server on this folder", async () => {
@@ -72,6 +82,8 @@ describe("depthcue control", () => {
     expect(got.args).toEqual([
       "--mcp-config",
       expect.stringContaining("depthcue-control"),
+      "--plugin-dir",
+      expect.stringMatching(/agent$/),
       "--dangerously-load-development-channels",
       "server:depthcue",
     ]);

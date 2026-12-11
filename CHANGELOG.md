@@ -4,6 +4,13 @@ Notable changes to Depthcue, newest first. Nothing has been released yet, so eve
 
 ## Unreleased
 
+### Helpers for the controller session
+
+`depthcue control` loads four helpers into Claude Code as a plugin: a reviewer that checks the deck and leaves
+comments without editing it, a diagrammer, a researcher that finds sources, and a notes writer. Each sees only the
+deck tools it needs, and only the main session presents. `deck_render` without a `scene` checks the whole deck in one
+call. See [helpers](docs/comments-and-review.md#helpers).
+
 ### Drawings: diagrams an agent and a person can both edit
 
 A `drawing` block holds a diagram as separate elements, in paint order: shapes (box, rounded box, ellipse, diamond,
