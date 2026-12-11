@@ -15,10 +15,12 @@ import { createBuildBadges } from "./buildbadges.ts";
 import { CHART_LABEL_MAX, wireBars } from "./chart.ts";
 import type { CommentPins } from "./commentpins.ts";
 import { type CueBook, clock } from "./cues.ts";
+import type { DrawEdit } from "./drawedit.ts";
 import { problemOf } from "./fields.ts";
 import { createFrameDrag } from "./framedrag.ts";
 import { drawGhosts, type GhostHooks } from "./ghosts.ts";
 import type { Grid, Spot } from "./grid.ts";
+import { notLoaded, type Part, withPart } from "./lazy.ts";
 import { lazyPins, type PinSurface } from "./lazypins.ts";
 import { frameOver, NUDGE, NUDGE_BIG, type Rect, slideIn } from "./pin.ts";
 import { drawRich, flowOfDom, pastePlain, rangeIn, runFormat } from "./richtext.ts";
@@ -57,6 +59,10 @@ export interface CanvasHooks {
   comments?: PinSurface;
   /** What Ctrl+Z and Ctrl+Y do in a field of the slide. Without it the session's own undo and redo. */
   history?: { undo(): void; redo(): void };
+  /** A drawing was opened for drawing in, or closed. */
+  drawing?(id: string | undefined): void;
+  /** The part that works inside a drawing, fetched the first time one is opened. Without it drawings stay shut. */
+  drawTools?: Part<typeof import("./drawedit.ts")>;
 }
 
 export interface Canvas {
@@ -90,6 +96,10 @@ export interface Canvas {
   setBuild(on: boolean): void;
   /** The pins of the comments on the slide, when the canvas was given comments. */
   readonly comments: CommentPins | undefined;
+  /** Working inside a drawing: which one is open and which of its elements are chosen. Undefined until one is opened. */
+  readonly drawing: DrawEdit | undefined;
+  /** Opens a drawing for drawing in, as a double-click on it does. */
+  drawIn(id: string): void;
   /** Stops watching the size of the slide. */
   destroy(): void;
 }
@@ -234,6 +244,7 @@ export function createCanvas(session: Session, hooks: CanvasHooks): Canvas {
   const changed = () => {
     drag.place();
     pins.place();
+    draw?.place();
     build.place();
     notes?.place();
     hooks.changed?.();
@@ -633,6 +644,38 @@ export function createCanvas(session: Session, hooks: CanvasHooks): Canvas {
     changed,
   });
 
+  /** Working inside a drawing, once one was opened: its code is a part of its own, fetched then. */
+  let draw: DrawEdit | undefined;
+  function drawIn(id: string) {
+    const tools = hooks.drawTools;
+    if (!tools) return;
+    withPart(
+      tools,
+      (module) => {
+        draw ??= module.createDrawEdit(session, element, overlay, nodeOf, {
+          act: (ops, options) => session.apply(ops, options),
+          hint: (text, problem) => hooks.hint(text, problem),
+          opened(open) {
+            if (open !== undefined) hooks.select(open);
+            hooks.drawing?.(open);
+          },
+        });
+        draw.draw(drawn === undefined ? undefined : session.doc.scenes[drawn]);
+        draw.open(id);
+      },
+      () => hooks.hint(notLoaded("the drawing tools"), true),
+    );
+  }
+  // A double-click on a drawing opens it for drawing in.
+  element.addEventListener("dblclick", (event) => {
+    const node =
+      event.target instanceof Element ? event.target.closest<HTMLElement>(".dc-drawing[data-id]") : null;
+    const id = node?.dataset.id;
+    if (!node || id === undefined || id === draw?.current || !slot.contains(node)) return;
+    event.preventDefault();
+    drawIn(id);
+  });
+
   const build = createBuildBadges(session, element, overlay, nodeOf, {
     act: (ops) => session.apply(ops),
     problem: (text) => hooks.hint(text ?? "", text !== undefined),
@@ -681,10 +724,15 @@ export function createCanvas(session: Session, hooks: CanvasHooks): Canvas {
       build.setOn(on);
     },
     comments: notes,
+    get drawing() {
+      return draw;
+    },
+    drawIn,
     destroy() {
       for (const grid of grids.values()) grid.destroy();
       drag.destroy();
       pins.destroy();
+      draw?.destroy();
       build.destroy();
       notes?.destroy();
     },
@@ -701,6 +749,7 @@ export function createCanvas(session: Session, hooks: CanvasHooks): Canvas {
         slot.replaceChildren();
         drag.draw(undefined);
         pins.draw(undefined);
+        draw?.draw(undefined);
         build.draw(undefined);
         notes?.draw(undefined);
         hooks.changed?.();
@@ -759,6 +808,7 @@ export function createCanvas(session: Session, hooks: CanvasHooks): Canvas {
       slot.replaceChildren(frame);
       drag.draw(scene);
       pins.draw(scene);
+      draw?.draw(scene);
       build.draw(scene);
       notes?.draw(scene);
       mark(selectedId);

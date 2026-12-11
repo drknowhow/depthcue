@@ -19,6 +19,8 @@ export interface ShortcutActions {
   save(): void;
   /** Pins the chosen block where it is, or puts it back in its area. False when no block is chosen. */
   pin(): boolean;
+  /** Moves the chosen pinned block a layer up or down, or to the front or back. False when no pinned block is chosen. */
+  layer(how: "front" | "forward" | "backward" | "back"): boolean;
   /** Moves the keyboard into the toolbar of the chosen block. False when there is none. */
   toolbar(): boolean;
   /** Opens the palette that finds anything the editor can do. */
@@ -239,6 +241,28 @@ export function shortcutTable(actions: ShortcutActions): readonly Shortcut[] {
       keys: [["P"]],
       handle: (event) => letter("p")(event) && actions.pin(),
     },
+    ...(
+      [
+        ["forward", false, "BracketRight", "]", "Bring it forward a layer"],
+        ["front", true, "BracketRight", "]", "Bring it to the front"],
+        ["backward", false, "BracketLeft", "[", "Send it back a layer"],
+        ["back", true, "BracketLeft", "[", "Send it to the back"],
+      ] as const
+    ).map(
+      ([how, shift, code, key, does]): Shortcut => ({
+        id: `layer-${how}`,
+        group: "The chosen block",
+        does: `${does}, when it is pinned`,
+        keys: [shift ? ["Mod", "Shift", key] : ["Mod", key]],
+        // By the key's place, not its character: Shift turns ] into } on many keyboards.
+        handle: (event) =>
+          mod(event) &&
+          event.shiftKey === shift &&
+          event.code === code &&
+          !typesInto(event.target) &&
+          actions.layer(how),
+      }),
+    ),
     {
       id: "toolbar",
       group: "The chosen block",

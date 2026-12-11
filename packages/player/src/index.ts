@@ -4,6 +4,7 @@ export { captionEdges, type Line, lineAt, linesFromText, linesFromWords, readWor
 export { CHART_KIND_LABELS, chartTable, renderChart } from "./charts/draw.ts";
 export { niceTicks } from "./charts/scale.ts";
 export { h } from "./dom.ts";
+export { renderDrawing } from "./drawing.ts";
 export type { PlayerSource } from "./load.ts";
 export { loadDeck, readDeckJson } from "./load.ts";
 export type { Position, Route } from "./model.ts";

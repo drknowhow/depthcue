@@ -71,7 +71,7 @@
       "name": "editor script",
       "file": "packages/editor/dist/editor.js",
       "metric": "brotli",
-      "limitBytes": 108544
+      "limitBytes": 110592
     },
     {
       "name": "editor brand checks",
@@ -144,6 +144,12 @@
       "file": "packages/editor/dist/imagelib.js",
       "metric": "brotli",
       "limitBytes": 4096
+    },
+    {
+      "name": "editor drawing tools",
+      "file": "packages/editor/dist/drawedit.js",
+      "metric": "brotli",
+      "limitBytes": 8192
     },
     {
       "name": "editor picture tools",

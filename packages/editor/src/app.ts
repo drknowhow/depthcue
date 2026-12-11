@@ -17,6 +17,7 @@ import { createLayoutWatch, type LayoutWatch } from "./layout-watch.ts";
 import { notLoaded, PARTS, type Parts, withPart } from "./lazy.ts";
 import { createPalette } from "./palette.ts";
 import { deckPanel, panelHost } from "./panels.ts";
+import { type LayerMove, layered } from "./pin.ts";
 import { createQuickBar } from "./quickbar.ts";
 import { countsByScene, summaryOf } from "./reviewbook.ts";
 import type { ReviewDrawer } from "./reviewdrawer.ts";
@@ -27,7 +28,14 @@ import type { DraftNotice, EditorStore } from "./store.ts";
 import type { Storyboard } from "./storyboard.ts";
 import { createStrip } from "./strip.ts";
 import { createTableEditing } from "./tablecells.ts";
-import { describeBlock, IMAGE_ACCEPT, IMAGE_FILE, type Layout, type NewBlockKind } from "./templates.ts";
+import {
+  describeBlock,
+  IMAGE_ACCEPT,
+  IMAGE_FILE,
+  type Layout,
+  type NewBlockKind,
+  newDrawing,
+} from "./templates.ts";
 import { createToolbar } from "./toolbar.ts";
 import { createViewBar, FIT, stepZoom } from "./viewbar.ts";
 
@@ -107,6 +115,25 @@ export function mountEditor(host: HTMLElement, store: EditorStore, parts: Parts 
   const applied = (ops: readonly Op[]) => {
     const result = session.apply(ops);
     return result.ok ? undefined : problemOf(result);
+  };
+  /** Moves a pinned block of the scene on show a layer; false when it is not pinned there. */
+  const layerBlock = (id: string, how: LayerMove): boolean => {
+    const scene = session.doc.scenes[selected];
+    if (!scene?.blocks.find((block) => block.id === id)?.frame) return false;
+    const frame = layered(scene, id, how);
+    if (frame) showProblem(applied([{ op: "block.frame", scene: scene.id, id, frame }]));
+    return true;
+  };
+  /** Adds a drawing to the scene on show and opens it, ready to draw in. */
+  const insertDrawing = () => {
+    const scene = session.doc.scenes[selected];
+    if (!scene) return;
+    const block = newDrawing(scene);
+    const problem = applied([{ op: "block.add", scene: scene.id, block }]);
+    showProblem(problem);
+    if (problem !== undefined) return;
+    selectBlock(block.id);
+    canvas.drawIn(block.id);
   };
   const openChange = (first?: { layout: Layout }) =>
     useBrand((brand) =>
@@ -195,6 +222,7 @@ export function mountEditor(host: HTMLElement, store: EditorStore, parts: Parts 
   };
   const canvas = createCanvas(session, {
     cues,
+    drawTools: parts.drawing,
     ghosts: {
       add: (slot, kind, file) => void adder.add(slot, kind, file),
       claim: () => adder.claim(),
@@ -479,6 +507,7 @@ export function mountEditor(host: HTMLElement, store: EditorStore, parts: Parts 
     },
     steps: () => sceneBar.open("steps"),
     claim: () => adder.claim(),
+    drawing: insertDrawing,
     hasVideo: () => adder.hasVideo(),
     build: (on) => canvas.setBuild(on),
     comment: () => toggleCommenting(),
@@ -524,6 +553,7 @@ export function mountEditor(host: HTMLElement, store: EditorStore, parts: Parts 
       toolbar.togglePin(selectedBlock);
       return true;
     },
+    layer: (how) => selectedBlock !== undefined && layerBlock(selectedBlock, how),
     // Alt+F10 moves the keyboard into the toolbar of the chosen block.
     toolbar: () => toolbar.focus(),
     palette: () => palette.toggle(),
@@ -628,6 +658,8 @@ export function mountEditor(host: HTMLElement, store: EditorStore, parts: Parts 
       claim: () => adder.claim(),
       hasVideo: () => adder.hasVideo(),
       togglePin: (id) => toolbar.togglePin(id),
+      layer: (id, how) => void layerBlock(id, how),
+      drawIn: (id) => canvas.drawIn(id),
       picture: toolbar.picture,
       sized: (id) => Boolean(canvas.nodeOf(id)?.querySelector("img")?.naturalWidth),
       remove: (id) => toolbar.remove(id),

@@ -26,6 +26,8 @@ export interface QuickBarHooks {
   steps?(): void;
   /** Gives the slide a claim. */
   claim(): void;
+  /** Adds a drawing pinned over the slide, to draw in. */
+  drawing?(): void;
   /** Whether the deck has a video a clip could play. */
   hasVideo(): boolean;
   /** The Build order button was pressed: show the badges on the slide, or put them away. */
@@ -90,6 +92,10 @@ export function createQuickBar(session: Session, hooks: QuickBarHooks): QuickBar
 
   const clip = actionButton("Clip", () => hooks.add("clip"), { "data-quick": "clip" });
   const claim = actionButton("Claim", () => hooks.claim(), { "data-quick": "claim" });
+  const drawing = actionButton("Drawing", () => hooks.drawing?.(), {
+    "data-quick": "drawing",
+    title: "Shapes, lines and text to draw and move on the slide",
+  });
 
   let imageInput: HTMLInputElement | undefined;
   const adders = [...BLOCK_KINDS]
@@ -114,7 +120,7 @@ export function createQuickBar(session: Session, hooks: QuickBarHooks): QuickBar
     });
 
   // The kinds of block are one menu, so the bar stays one short row in any window. It opens upward, over the stage.
-  const insertBody = h("div", { class: "ed-insert" }, ...adders, claim);
+  const insertBody = h("div", { class: "ed-insert" }, ...adders, ...(hooks.drawing ? [drawing] : []), claim);
   const insertPanel: Panel = {
     name: "insert",
     label: "Insert",

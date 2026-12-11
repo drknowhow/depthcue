@@ -1120,6 +1120,102 @@ body {
   height: 1px;
 }
 
+/* A drawing open for drawing in: its elements take the pointer, and what is chosen in it is outlined. */
+.ed-frame [data-drawing-open] {
+  outline: 2px dashed var(--dc-action);
+  outline-offset: 2px;
+  cursor: default;
+}
+
+.ed-frame [data-drawing-open] .dc-el {
+  cursor: move;
+}
+
+.ed-draw-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ed-draw-layer[hidden],
+.ed-draw-marquee[hidden] {
+  display: none;
+}
+
+.ed-draw-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--dc-action);
+  transform-origin: center;
+}
+
+.ed-draw-box[data-locked] {
+  border-style: dashed;
+}
+
+.ed-draw-handle,
+.ed-draw-turn {
+  position: absolute;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--dc-action);
+  border-radius: 2px;
+  background: var(--dc-bg);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.ed-draw-handle::before,
+.ed-draw-turn::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+.ed-draw-handle[data-el-handle="nw"] {
+  top: -5px;
+  left: -5px;
+  cursor: nwse-resize;
+}
+
+.ed-draw-handle[data-el-handle="ne"] {
+  top: -5px;
+  right: -5px;
+  cursor: nesw-resize;
+}
+
+.ed-draw-handle[data-el-handle="sw"] {
+  bottom: -5px;
+  left: -5px;
+  cursor: nesw-resize;
+}
+
+.ed-draw-handle[data-el-handle="se"] {
+  right: -5px;
+  bottom: -5px;
+  cursor: nwse-resize;
+}
+
+/* The knob that turns the element, on a short stem above its top edge. */
+.ed-draw-turn {
+  top: -26px;
+  left: calc(50% - 5px);
+  border-radius: 50%;
+  cursor: grab;
+}
+
+.ed-draw-marquee {
+  position: absolute;
+  border: 1px dashed var(--dc-action);
+  background: color-mix(in srgb, var(--dc-action) 10%, transparent);
+}
+
+/* While an element is moved or turned, the slide's text is not picked up by the pointer. */
+.ed-canvas-host[data-drawing] {
+  user-select: none;
+}
+
 /* The block being dragged, and where a drop of it would land. */
 .ed-frame [data-dragging] {
   opacity: 0.45;

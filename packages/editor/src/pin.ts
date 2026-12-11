@@ -1,4 +1,4 @@
-import { FRAME_MIN, type Frame, SAFE_MARGIN } from "@depthcue/core";
+import { FRAME_MIN, type Frame, LAYER_LIMIT, SAFE_MARGIN, type Scene } from "@depthcue/core";
 
 /** A box in pixels, as `getBoundingClientRect` gives it. */
 export interface Rect {
@@ -13,6 +13,8 @@ export const NUDGE = 1;
 export const NUDGE_BIG = 5;
 
 const tenth = (value: number) => Math.round(value * 10) / 10;
+/** A frame's layer, kept through a move or a resize; the default layer, 0, is left out. */
+const layerOf = (frame: Frame) => (frame.z ? { z: frame.z } : {});
 
 /**
  * A frame kept on the slide: at least `FRAME_MIN` across, no larger than the slide, and placed so none of it runs
@@ -26,6 +28,7 @@ export function fitted(frame: Frame): Frame {
     y: tenth(Math.min(100 - h, Math.max(0, frame.y))),
     w,
     h,
+    ...layerOf(frame),
   };
 }
 
@@ -163,7 +166,7 @@ export function resized(frame: Frame, corner: Corner, dx: number, dy: number): F
     if (north) top = bottom - FRAME_MIN;
     else bottom = top + FRAME_MIN;
   }
-  return fitted({ x: left, y: top, w: right - left, h: bottom - top });
+  return fitted({ x: left, y: top, w: right - left, h: bottom - top, ...layerOf(frame) });
 }
 
 /**
@@ -183,6 +186,7 @@ export function keepShape(start: Frame, now: Frame, corner: Corner): Frame {
     y: north ? start.y + start.h * (1 - s) : start.y,
     w: start.w * s,
     h: start.h * s,
+    ...layerOf(start),
   });
 }
 
@@ -217,4 +221,39 @@ export function aligned(frame: Frame, how: Align): Frame {
   const x =
     how === "left" ? SAFE_MARGIN : how === "right" ? 100 - SAFE_MARGIN - frame.w : (100 - frame.w) / 2;
   return fitted({ ...frame, x });
+}
+
+export type LayerMove = "front" | "forward" | "backward" | "back";
+export const LAYER_LABEL: Record<LayerMove, string> = {
+  front: "Bring to front",
+  forward: "Bring forward",
+  backward: "Send backward",
+  back: "Send to back",
+};
+
+/**
+ * The frame that puts a pinned block one layer up or down, or over or under every other pinned block. A layer below 0
+ * is drawn under the slide's own text. Undefined when the block is not pinned or is already as far as it can go.
+ */
+export function layered(scene: Pick<Scene, "blocks">, id: string, how: LayerMove): Frame | undefined {
+  const frame = scene.blocks.find((block) => block.id === id)?.frame;
+  if (!frame) return undefined;
+  const now = frame.z ?? 0;
+  const others = scene.blocks.flatMap((block) =>
+    block.id !== id && block.frame ? [block.frame.z ?? 0] : [],
+  );
+  const top = others.length > 0 ? Math.max(...others) : now;
+  const bottom = others.length > 0 ? Math.min(...others) : now;
+  const wanted =
+    how === "forward"
+      ? now + 1
+      : how === "backward"
+        ? now - 1
+        : how === "front"
+          ? Math.max(now, top + 1)
+          : Math.min(now, bottom - 1);
+  const z = Math.max(-LAYER_LIMIT, Math.min(LAYER_LIMIT, wanted));
+  if (z === now) return undefined;
+  const { z: _, ...rest } = frame;
+  return z === 0 ? rest : { ...rest, z };
 }
